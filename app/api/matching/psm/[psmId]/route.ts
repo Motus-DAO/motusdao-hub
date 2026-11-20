@@ -4,6 +4,7 @@ import { requireSelfOrAdmin } from '@/lib/auth/guards'
 import { handleAuthError } from '@/lib/auth/session'
 import { recordClinicalAccess } from '@/lib/clinical-audit'
 import { buildOfficeJitsiUrl, buildOpenJitsiUrl } from '@/lib/jitsi'
+import { getPsmRosterMetrics } from '@/lib/psm/roster-metrics'
 
 /**
  * GET /api/matching/psm/[psmId]
@@ -55,6 +56,11 @@ export async function GET(
     const activeMatches = psm.psmMatches.filter(m => m.status === 'active')
     const matchHistory = psm.psmMatches.filter(m => m.status !== 'active')
     const maxActivePatients = psm.psm?.maxActivePatients ?? 10
+    const metrics = await getPsmRosterMetrics({
+      psmId,
+      activeUsers: activeMatches.length,
+      timeZone: psm.psm?.timezone,
+    })
 
     await recordClinicalAccess({
       request,
@@ -67,6 +73,7 @@ export async function GET(
 
     return NextResponse.json({
       openGuestUrl: buildOpenJitsiUrl(psmId),
+      metrics,
       activeMatches: activeMatches.map(m => ({
         id: m.id,
         userId: m.userId,
