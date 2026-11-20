@@ -1,279 +1,382 @@
 'use client'
 
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  AlertCircle,
+  Calendar,
+  Clock,
+  Loader2,
+  RefreshCw,
+  Search,
+  Star,
+  User,
+  Users,
+  Video,
+} from 'lucide-react'
 import { GlassCard } from '@/components/ui/GlassCard'
 import { Section } from '@/components/ui/Section'
 import { GradientText } from '@/components/ui/GradientText'
 import { CTAButton } from '@/components/ui/CTAButton'
-import { 
-  Users, 
-  Search, 
-  MessageCircle, 
-  Calendar,
-  Clock,
-  Star,
-  MoreVertical,
-  Plus,
-  Eye
-} from 'lucide-react'
-import { motion } from 'framer-motion'
-import { useState } from 'react'
+import { PatientSharedSummariesPanel } from '@/components/clinical-summary/PatientSharedSummariesPanel'
+import { authFetch, fetchAppSession } from '@/lib/auth/client'
+import { buildVideochatUrl } from '@/lib/jitsi'
+import {
+  filterRosterMatches,
+  getRosterPatientName,
+  type PsmRosterResponse,
+  type RosterActiveMatch,
+  type RosterHistoryMatch,
+  type RosterStatusFilter,
+} from '@/lib/psm/roster-view'
 
-// Mock user data
-const users = [
-  {
-    id: '1',
-    name: 'Ana García',
-    email: 'ana.garcia@email.com',
-    lastSession: '2024-01-15',
-    nextSession: '2024-01-18',
-    status: 'active',
-    progress: 75,
-    notes: 'Progreso excelente en manejo de ansiedad',
-    avatar: 'AG'
-  },
-  {
-    id: '2',
-    name: 'Carlos López',
-    email: 'carlos.lopez@email.com',
-    lastSession: '2024-01-14',
-    nextSession: '2024-01-20',
-    status: 'active',
-    progress: 60,
-    notes: 'Necesita más trabajo en técnicas de relajación',
-    avatar: 'CL'
-  },
-  {
-    id: '3',
-    name: 'María Rodríguez',
-    email: 'maria.rodriguez@email.com',
-    lastSession: '2024-01-10',
-    nextSession: '2024-01-22',
-    status: 'pending',
-    progress: 40,
-    notes: 'Primera sesión completada, evaluación inicial',
-    avatar: 'MR'
-  }
-]
+const dateFormatter = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
+const ratingFormatter = new Intl.NumberFormat('es-MX', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
 
-const statusColors = {
-  active: 'bg-green-500/20 text-green-400',
-  pending: 'bg-yellow-500/20 text-yellow-400',
-  inactive: 'bg-gray-500/20 text-gray-400'
+function formatDate(value?: string | null): string {
+  if (!value) return 'Sin fecha'
+  const date = new Date(value)
+  return Number.isFinite(date.getTime()) ? dateFormatter.format(date) : 'Sin fecha'
+}
+
+function MetricCard({
+  title,
+  value,
+  detail,
+  icon: Icon,
+}: {
+  title: string
+  value: string | number
+  detail: string
+  icon: typeof Users
+}) {
+  return (
+    <GlassCard className="p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground">{title}</p>
+          <p className="mt-2 text-2xl font-bold text-mauve-500">{value}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+        </div>
+        <div className="rounded-lg bg-mauve-500/10 p-2.5">
+          <Icon className="h-5 w-5 text-mauve-400" />
+        </div>
+      </div>
+    </GlassCard>
+  )
+}
+
+function ActiveMatchCard({ match }: { match: RosterActiveMatch }) {
+  const router = useRouter()
+  const patientName = getRosterPatientName(match.user)
+  const location = [match.user.ciudad, match.user.pais].filter(Boolean).join(', ')
+
+  return (
+    <GlassCard className="p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="shrink-0 rounded-full bg-mauve-500/15 p-3">
+            <User className="h-5 w-5 text-mauve-400" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="truncate text-lg font-semibold">{patientName}</h3>
+            <p className="truncate text-sm text-muted-foreground">
+              {match.user.email || 'Sin email registrado'}
+            </p>
+          </div>
+        </div>
+        <span className="w-fit rounded-full bg-green-500/20 px-3 py-1 text-xs text-green-400">
+          Activo
+        </span>
+      </div>
+
+      <dl className="mt-5 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-muted-foreground">Problemática compartida</dt>
+          <dd className="mt-1 whitespace-pre-wrap">{match.user.problematica || 'No registrada'}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Tipo de atención</dt>
+          <dd className="mt-1">{match.user.tipoAtencion || 'No registrado'}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Ubicación</dt>
+          <dd className="mt-1">{location || 'No registrada'}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Emparejado desde</dt>
+          <dd className="mt-1">{formatDate(match.matchedAt)}</dd>
+        </div>
+        {match.user.telefono ? (
+          <div>
+            <dt className="text-muted-foreground">Teléfono</dt>
+            <dd className="mt-1">{match.user.telefono}</dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {match.officeUrl ? (
+        <CTAButton
+          size="sm"
+          className="mt-5 w-full sm:w-auto"
+          onClick={() => router.push(buildVideochatUrl(match.officeUrl!))}
+        >
+          <Video className="mr-2 h-4 w-4" />
+          Abrir consultorio
+        </CTAButton>
+      ) : null}
+
+      <PatientSharedSummariesPanel patientUserId={match.user.id} patientName={patientName} />
+    </GlassCard>
+  )
+}
+
+function HistoryMatchCard({ match }: { match: RosterHistoryMatch }) {
+  const statusLabel = match.status === 'paused' ? 'Pausado' : 'Finalizado'
+  const statusClass =
+    match.status === 'paused'
+      ? 'bg-yellow-500/20 text-yellow-400'
+      : 'bg-slate-500/20 text-slate-300'
+
+  return (
+    <GlassCard className="p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h3 className="font-medium">{getRosterPatientName(match.user)}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {formatDate(match.matchedAt)} → {formatDate(match.endedAt)}
+          </p>
+          {match.reason ? (
+            <p className="mt-2 text-sm text-muted-foreground">Motivo: {match.reason}</p>
+          ) : null}
+        </div>
+        <span className={`w-fit rounded-full px-3 py-1 text-xs ${statusClass}`}>
+          {statusLabel}
+        </span>
+      </div>
+    </GlassCard>
+  )
 }
 
 export default function MisUsuariosPage() {
+  const [data, setData] = useState<PsmRosterResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
-  const [filterStatus, setFilterStatus] = useState('all')
+  const [filterStatus, setFilterStatus] = useState<RosterStatusFilter>('all')
 
-  const filteredUsers = users.filter(user => {
-    const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         user.email.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesFilter = filterStatus === 'all' || user.status === filterStatus
-    return matchesSearch && matchesFilter
-  })
+  const loadRoster = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true)
+    setError(null)
+
+    try {
+      const session = await fetchAppSession()
+      if (signal?.aborted) return
+      if (!session.authenticated || !session.userId) {
+        throw new Error('Necesitas una sesión activa del Hub para ver tus usuarios.')
+      }
+
+      const response = await authFetch(`/api/matching/psm/${session.userId}`, { signal })
+      const body = (await response.json().catch(() => ({}))) as PsmRosterResponse & {
+        error?: string
+      }
+      if (!response.ok) {
+        throw new Error(body.error || 'No se pudieron cargar tus usuarios.')
+      }
+      if (
+        !Array.isArray(body.activeMatches) ||
+        !Array.isArray(body.matchHistory) ||
+        !body.capacity ||
+        !body.metrics
+      ) {
+        throw new Error('El servidor devolvió una respuesta incompleta. Inténtalo de nuevo.')
+      }
+
+      if (!signal?.aborted) setData(body)
+    } catch (loadError) {
+      if (signal?.aborted) return
+      setData(null)
+      setError(loadError instanceof Error ? loadError.message : 'Error al cargar tus usuarios.')
+    } finally {
+      if (!signal?.aborted) setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void loadRoster(controller.signal)
+    return () => controller.abort()
+  }, [loadRoster])
+
+  const filteredActive = useMemo(
+    () => (data ? filterRosterMatches(data.activeMatches, searchTerm, filterStatus) : []),
+    [data, filterStatus, searchTerm]
+  )
+  const filteredHistory = useMemo(
+    () => (data ? filterRosterMatches(data.matchHistory, searchTerm, filterStatus) : []),
+    [data, filterStatus, searchTerm]
+  )
+  const hasVisibleMatches = filteredActive.length + filteredHistory.length > 0
+  const hasAnyMatches = Boolean(data && data.activeMatches.length + data.matchHistory.length > 0)
 
   return (
     <div className="min-h-screen bg-background">
       <Section>
-        <div className="container mx-auto px-6">
-          {/* Header */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            className="text-center mb-12"
-          >
-            <div className="flex items-center justify-center mb-6">
-              <div className="w-16 h-16 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl flex items-center justify-center mr-4">
-                <Users className="w-8 h-8 text-white" />
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="rounded-xl bg-gradient-to-r from-blue-500 to-purple-600 p-4">
+                <Users className="h-8 w-8 text-white" />
               </div>
               <div>
-                <GradientText as="h1" className="text-4xl md:text-5xl font-bold">
-                  Mis Usuarios
+                <GradientText as="h1" className="text-4xl font-bold md:text-5xl">
+                  Mis usuarios
                 </GradientText>
-                <p className="text-muted-foreground">Gestiona tus pacientes y su progreso</p>
+                <p className="mt-1 text-muted-foreground">
+                  Pacientes emparejados, sesiones y valoraciones reales.
+                </p>
               </div>
             </div>
-          </motion.div>
-
-          {/* Stats */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-            className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8"
-          >
-            <GlassCard className="p-6 text-center">
-              <div className="w-12 h-12 bg-gradient-to-r from-green-500 to-emerald-600 rounded-lg flex items-center justify-center mx-auto mb-3">
-                <Users className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-2xl font-bold text-mauve-500">12</h3>
-              <p className="text-muted-foreground">Usuarios Activos</p>
-            </GlassCard>
-            
-            <GlassCard className="p-6 text-center">
-              <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg flex items-center justify-center mx-auto mb-3">
-                <Calendar className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-2xl font-bold text-mauve-500">8</h3>
-              <p className="text-muted-foreground">Sesiones Hoy</p>
-            </GlassCard>
-            
-            <GlassCard className="p-6 text-center">
-              <div className="w-12 h-12 bg-gradient-to-r from-yellow-500 to-orange-600 rounded-lg flex items-center justify-center mx-auto mb-3">
-                <Clock className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-2xl font-bold text-mauve-500">3</h3>
-              <p className="text-muted-foreground">Pendientes</p>
-            </GlassCard>
-            
-            <GlassCard className="p-6 text-center">
-              <div className="w-12 h-12 bg-gradient-to-r from-pink-500 to-rose-600 rounded-lg flex items-center justify-center mx-auto mb-3">
-                <Star className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-2xl font-bold text-mauve-500">4.8</h3>
-              <p className="text-muted-foreground">Calificación</p>
-            </GlassCard>
-          </motion.div>
-
-          {/* Search and Filter */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
-            className="mb-8"
-          >
-            <GlassCard className="p-6">
-              <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-                <div className="flex-1 max-w-md">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                    <input
-                      type="text"
-                      placeholder="Buscar usuarios..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2 glass-card border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-mauve-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-                
-                <div className="flex items-center space-x-4">
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="px-4 py-2 glass-card border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-mauve-500 focus:border-transparent"
-                  >
-                    <option value="all">Todos los estados</option>
-                    <option value="active">Activos</option>
-                    <option value="pending">Pendientes</option>
-                    <option value="inactive">Inactivos</option>
-                  </select>
-                  
-                  <CTAButton size="sm">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Nuevo Usuario
-                  </CTAButton>
-                </div>
-              </div>
-            </GlassCard>
-          </motion.div>
-
-          {/* Users List */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="space-y-6"
-          >
-            {filteredUsers.map((user) => (
-              <GlassCard key={user.id} className="p-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-4">
-                    <div className="w-16 h-16 bg-gradient-mauve rounded-full flex items-center justify-center">
-                      <span className="text-white font-bold text-lg">{user.avatar}</span>
-                    </div>
-                    
-                    <div>
-                      <h3 className="text-xl font-semibold">{user.name}</h3>
-                      <p className="text-muted-foreground">{user.email}</p>
-                      <div className="flex items-center space-x-4 mt-2">
-                        <span className={`px-3 py-1 rounded-full text-sm font-medium ${statusColors[user.status as keyof typeof statusColors]}`}>
-                          {user.status === 'active' ? 'Activo' : user.status === 'pending' ? 'Pendiente' : 'Inactivo'}
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          Progreso: {user.progress}%
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center space-x-4">
-                    <div className="text-right">
-                      <p className="text-sm text-muted-foreground">Última sesión</p>
-                      <p className="font-medium">{new Date(user.lastSession).toLocaleDateString('es-ES')}</p>
-                      <p className="text-sm text-muted-foreground">Próxima: {new Date(user.nextSession).toLocaleDateString('es-ES')}</p>
-                    </div>
-                    
-                    <div className="flex space-x-2">
-                      <CTAButton variant="secondary" size="sm">
-                        <MessageCircle className="w-4 h-4" />
-                      </CTAButton>
-                      <CTAButton variant="secondary" size="sm">
-                        <Eye className="w-4 h-4" />
-                      </CTAButton>
-                      <CTAButton variant="secondary" size="sm">
-                        <MoreVertical className="w-4 h-4" />
-                      </CTAButton>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="mt-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium">Progreso del tratamiento</span>
-                    <span className="text-sm text-muted-foreground">{user.progress}%</span>
-                  </div>
-                  <div className="w-full bg-white/10 rounded-full h-2">
-                    <div 
-                      className="bg-gradient-mauve h-2 rounded-full transition-all duration-300"
-                      style={{ width: `${user.progress}%` }}
-                    ></div>
-                  </div>
-                </div>
-
-                {/* Notes */}
-                <div className="mt-4 p-3 glass-card rounded-lg">
-                  <p className="text-sm text-muted-foreground">
-                    <strong>Notas:</strong> {user.notes}
-                  </p>
-                </div>
-              </GlassCard>
-            ))}
-          </motion.div>
-
-          {/* Empty State */}
-          {filteredUsers.length === 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.5 }}
-              className="text-center py-12"
+            <CTAButton
+              variant="secondary"
+              size="sm"
+              disabled={loading}
+              onClick={() => void loadRoster()}
             >
-              <GlassCard className="p-12">
-                <Users className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-xl font-semibold mb-2">No se encontraron usuarios</h3>
-                <p className="text-muted-foreground mb-6">
-                  No hay usuarios que coincidan con tu búsqueda o filtros.
-                </p>
-                <CTAButton>
-                  <Plus className="w-4 h-4 mr-2" />
-                  Agregar Nuevo Usuario
-                </CTAButton>
+              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              Actualizar
+            </CTAButton>
+          </div>
+
+          {loading ? (
+            <GlassCard className="flex min-h-56 items-center justify-center p-8 text-muted-foreground">
+              <Loader2 className="mr-3 h-5 w-5 animate-spin" />
+              Cargando tus usuarios…
+            </GlassCard>
+          ) : error ? (
+            <GlassCard className="p-8 text-center">
+              <AlertCircle className="mx-auto mb-4 h-10 w-10 text-yellow-400" />
+              <h2 className="text-xl font-semibold">No pudimos cargar la bandeja</h2>
+              <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">{error}</p>
+              <CTAButton className="mt-5" onClick={() => void loadRoster()}>
+                Reintentar
+              </CTAButton>
+            </GlassCard>
+          ) : data ? (
+            <>
+              <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <MetricCard
+                  title="Usuarios activos"
+                  value={data.metrics.activeUsers}
+                  detail={`${data.capacity.available} espacios disponibles de ${data.capacity.max}`}
+                  icon={Users}
+                />
+                <MetricCard
+                  title="Sesiones hoy"
+                  value={data.metrics.sessionsToday}
+                  detail={`Zona horaria: ${data.metrics.timeZone}`}
+                  icon={Calendar}
+                />
+                <MetricCard
+                  title="Pendientes"
+                  value={data.metrics.pendingSessions}
+                  detail="Solicitudes por atender"
+                  icon={Clock}
+                />
+                <MetricCard
+                  title="Valoración"
+                  value={
+                    data.metrics.reviewAverage === null
+                      ? 'Sin reseñas'
+                      : ratingFormatter.format(data.metrics.reviewAverage)
+                  }
+                  detail={
+                    data.metrics.reviewCount === 0
+                      ? 'Aún no hay valoraciones publicadas'
+                      : `${data.metrics.reviewCount} ${
+                          data.metrics.reviewCount === 1 ? 'reseña publicada' : 'reseñas publicadas'
+                        }`
+                  }
+                  icon={Star}
+                />
+              </div>
+
+              <GlassCard className="mb-8 p-4">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <label className="relative block flex-1 md:max-w-md">
+                    <span className="sr-only">Buscar por nombre o email</span>
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="search"
+                      value={searchTerm}
+                      onChange={(event) => setSearchTerm(event.target.value)}
+                      placeholder="Buscar por nombre o email…"
+                      className="w-full rounded-lg border border-white/10 bg-background/50 py-2 pl-10 pr-3 text-sm outline-none focus:border-mauve-500"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span>Estado</span>
+                    <select
+                      aria-label="Filtrar por estado"
+                      value={filterStatus}
+                      onChange={(event) => setFilterStatus(event.target.value as RosterStatusFilter)}
+                      className="rounded-lg border border-white/10 bg-background px-3 py-2 text-foreground outline-none focus:border-mauve-500"
+                    >
+                      <option value="all">Todos</option>
+                      <option value="active">Activos</option>
+                      <option value="paused">Pausados</option>
+                      <option value="ended">Finalizados</option>
+                    </select>
+                  </label>
+                </div>
               </GlassCard>
-            </motion.div>
-          )}
+
+              {!hasVisibleMatches ? (
+                <GlassCard className="p-10 text-center">
+                  <Users className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+                  <h2 className="text-xl font-semibold">
+                    {hasAnyMatches ? 'No hay coincidencias' : 'Todavía no tienes usuarios'}
+                  </h2>
+                  <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">
+                    {hasAnyMatches
+                      ? 'Prueba otra búsqueda o cambia el filtro de estado.'
+                      : 'Cuando una persona quede emparejada contigo mediante reserva o matching aparecerá aquí.'}
+                  </p>
+                </GlassCard>
+              ) : (
+                <div className="space-y-8">
+                  {filteredActive.length > 0 ? (
+                    <section aria-labelledby="active-users-title">
+                      <h2 id="active-users-title" className="mb-4 text-xl font-semibold">
+                        Usuarios activos ({filteredActive.length})
+                      </h2>
+                      <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2">
+                        {filteredActive.map((match) => (
+                          <ActiveMatchCard key={match.id} match={match} />
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  {filteredHistory.length > 0 ? (
+                    <section aria-labelledby="user-history-title">
+                      <h2 id="user-history-title" className="mb-4 text-xl font-semibold">
+                        Historial de emparejamientos ({filteredHistory.length})
+                      </h2>
+                      <div className="space-y-3">
+                        {filteredHistory.map((match) => (
+                          <HistoryMatchCard key={match.id} match={match} />
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+                </div>
+              )}
+            </>
+          ) : null}
         </div>
       </Section>
     </div>
