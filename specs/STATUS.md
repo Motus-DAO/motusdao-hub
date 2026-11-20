@@ -3,7 +3,7 @@
 > **Único doc de estado.** El detalle vive en los specs; la taxonomía y las fases viven en
 > [platform-harmonize.md](./platform-harmonize.md). No dupliques tablas de estado en otros docs.
 >
-> **Última verificación:** 2026-11-17 · `main` @ `e60d23e` (chat-data slice 6 SDD) · Owner: product + eng.
+> **Última verificación:** 2026-11-20 · roster slice 1 @ `f7e2496` · Owner: product + eng.
 >
 > Planes: [SDD-safety-plan](../docs/specs/SDD-safety-plan.md) ·
 > [SDD-chat-data](../docs/specs/SDD-chat-data.md) ·
@@ -127,6 +127,7 @@ Detalle: [spec](./celo-attribution.md).
 
 | Trabajo | Qué falta | Riesgo |
 |---------|-----------|--------|
+| **Mis usuarios — roster slice 1** | QA visual local con cuenta PSM; después validar en producción | Datos reales + métricas implementados en `cc787a9` / `f7e2496`; gate 249/249 y build verdes |
 | **Chat-data slice 6 (data key mode)** | Implementar CD6-1…CD6-5: `account` default, `wallet` avanzado, Psychat archive + bitácora; tag baseline antes del primer commit de código | [slice 6](./chat-data-slice-6-account-wallet-data-key.md) **LOCKED SDD** |
 | **Identity multi-wallet (I2–I4)** | Vercel: `migrate deploy` `20261117082000_linked_wallets`; QA vincular 2ª wallet en `/perfil` + login con ambas | [spec](./identity-waap-thirdweb-siwe-multilink.md) SHIPPED |
 | **Identity Safari (I6)** | Implementar preempt Thirdweb en iOS Safari (no abrir modal Human); copy + métricas | [spec](./identity-safari-connect-routing.md) **LOCKED**, código pending |
@@ -157,9 +158,9 @@ Detalle: [spec](./celo-attribution.md).
    para que el índice no diga DRAFT sobre flujo en producción.
 6. **Supervisión humana + Mis usuarios** — decisión tomada en
    [human-supervision-and-psm-roster.md](./human-supervision-and-psm-roster.md).
-   `/supervision` es supervisión entre PSMs (credencial, catálogo, pago, sala), distinta de Psychat.
-   El [slice 1 de Mis usuarios](./psm-roster-slice-1-real-data.md) está LOCKED y en implementación;
-   ambas páginas siguen en mock hasta cerrar ese slice.
+   El [slice 1 de Mis usuarios](./psm-roster-slice-1-real-data.md) ya usa datos reales (`cc787a9`,
+   `f7e2496`) y tiene el gate verde; falta QA visual local con el usuario. `/supervision` sigue mock;
+   los slices 2–5 (credencial, catálogo, pago, sala y resumen) no han empezado.
 8. **Política de migraciones:** `db:deploy` usa `prisma db push`; no hay paso `migrate deploy` en
    el deploy. Decidir y documentar antes del próximo cambio de schema.
 8. **Ripio:** activar con credenciales partner o esconder el proveedor con
@@ -171,7 +172,7 @@ Detalle: [spec](./celo-attribution.md).
 
 | Gap | Impacto | Nota |
 |-----|---------|------|
-| `/supervision` y `/mis-usuarios` siguen en mock | La oferta de supervisión humana aún no está construida | Decisión: [human-supervision-and-psm-roster](./human-supervision-and-psm-roster.md). Psychat queda como MotusAI |
+| `/supervision` sigue en mock | La oferta de supervisión humana aún no está construida | Decisión: [human-supervision-and-psm-roster](./human-supervision-and-psm-roster.md). `/mis-usuarios` ya salió del mock en el slice 1, pendiente de QA visual |
 | Attestation de enclave mock | No se puede prometer TEE de contexto | Fase 2–3 |
 | `db:deploy` = `db push` | Sin historial de migraciones en deploy | `prisma/migrations` existe |
 | Stripe Connect en rama local | Bus factor y drift con `main` | Documentado en el spec |

@@ -1,10 +1,10 @@
 # Supervisión humana + bandeja Mis usuarios — SDD de programa
 
-> Status: **LOCKED for product** · Owner: product + eng · Código: **no empezado**
+> Status: **LOCKED for product** · Owner: product + eng · Código: **slice 1 implementado; 2–5 no empezados**
 >
-> Las páginas `/supervision` y `/mis-usuarios` son mock (datos 2024). Este doc fija qué
-> significa “real en prod”. Los slices de implementación salen de aquí, uno por PR.
-> Estado vivo: [STATUS.md](./STATUS.md).
+> `/supervision` sigue siendo mock (datos 2024). `/mis-usuarios` ya usa matches y métricas reales
+> en el slice 1, pendiente de QA visual local. Este doc fija qué significa “real en prod”.
+> Los slices de implementación salen de aquí, uno por PR. Estado vivo: [STATUS.md](./STATUS.md).
 
 ---
 

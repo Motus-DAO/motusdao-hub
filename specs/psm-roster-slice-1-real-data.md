@@ -1,6 +1,6 @@
 # Mis usuarios — slice 1: roster y métricas reales — Spec
 
-> Status: **LOCKED for implementation** · Owner: product + eng · Slice size: ≤1 day
+> Status: **IMPLEMENTED locally — user visual QA pending** · Owner: product + eng · Slice size: ≤1 day
 >
 > Purpose: un PSM abre `/mis-usuarios` y ve sus matches y métricas reales, sin pacientes,
 > fechas, progreso, notas ni KPIs inventados. Programa padre:
@@ -81,14 +81,26 @@ metrics: {
 
 ## 7. QA gate (Definition of Done for this slice)
 
-- [ ] Criterios 1–7 mapeados a pruebas de métricas/helpers, guards existentes e inspección de UI.
-- [ ] `npm run lint` pasa.
-- [ ] `npx tsc --noEmit` pasa.
-- [ ] `npm test` pasa, incluidos DST, cero reseñas, filtros y negative path.
-- [ ] `npx prisma validate` pasa (sin cambios de schema).
-- [ ] `npm run build` pasa.
-- [ ] Evidencia: archivos, commits y salida del gate; prueba visual local queda con el usuario.
-- [ ] Non-goals respetados y cambios wallet/founding fuera de los commits.
+- [x] Criterios 1–7 mapeados a pruebas de métricas/helpers, guards existentes e inspección de UI.
+- [x] `npm run lint` pasa: 0 errores; 30 warnings preexistentes fuera de este slice.
+- [x] `npx tsc --noEmit` pasa.
+- [x] `npm test` pasa: 62 archivos, 249/249 pruebas, incluidos DST, cero reseñas y filtros.
+- [x] `npx prisma validate` pasa (sin cambios de schema).
+- [x] `npm run build` pasa: 150 páginas estáticas generadas.
+- [x] Evidencia: archivos, commits y salida del gate registrados; prueba visual local queda con el usuario.
+- [x] Non-goals respetados y cambios wallet/founding fuera de los commits.
+
+### 7.1 Evidencia — 2026-11-20
+
+| Commit | Entrega |
+|--------|---------|
+| `fb24054` | Programa y spec lock del slice; tag `psm-roster-baseline-pre-slice-1-2026-11-20` |
+| `cc787a9` | Métricas Postgres, timezone/DST y 6 pruebas |
+| `f7e2496` | UI real, búsqueda/filtros y 3 pruebas adicionales |
+
+Gate ejecutado sobre `f7e2496`: `npm run lint && npx tsc --noEmit && npm test && npx prisma validate && npm run build`
+(exit 0). No hubo migraciones, seeds, escrituras en DB ni cambios en `/supervision`. Falta únicamente
+la comprobación visual con una cuenta PSM en local antes de considerar cerrada la QA de usuario.
 
 ## 8. Exit conditions (when the loop stops)
 
