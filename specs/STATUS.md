@@ -155,8 +155,11 @@ Detalle: [spec](./celo-attribution.md).
    `tsc`/`build`; confirmar nav `ActiveRoleSync` y Psychat en producción.
 5. **Revisar los headers de Academia** y moverlos a IMPLEMENTED/SHIPPED con la fecha del commit,
    para que el índice no diga DRAFT sobre flujo en producción.
-6. **Decidir `/supervision` y `/mis-usuarios`:** implementarlos con datos reales o quitarlos del
-   nav PSM. Hoy son mock con datos de 2024.
+6. **Supervisión humana + Mis usuarios** — decisión tomada en
+   [human-supervision-and-psm-roster.md](./human-supervision-and-psm-roster.md).
+   `/supervision` es supervisión entre PSMs (credencial, catálogo, pago, sala), distinta de Psychat.
+   El [slice 1 de Mis usuarios](./psm-roster-slice-1-real-data.md) está LOCKED y en implementación;
+   ambas páginas siguen en mock hasta cerrar ese slice.
 8. **Política de migraciones:** `db:deploy` usa `prisma db push`; no hay paso `migrate deploy` en
    el deploy. Decidir y documentar antes del próximo cambio de schema.
 8. **Ripio:** activar con credenciales partner o esconder el proveedor con
@@ -168,7 +171,7 @@ Detalle: [spec](./celo-attribution.md).
 
 | Gap | Impacto | Nota |
 |-----|---------|------|
-| `/supervision` y `/mis-usuarios` son mock | Confunden “Supervisión” con Psychat supervisor | Nav PSM en `lib/navigation.ts` |
+| `/supervision` y `/mis-usuarios` siguen en mock | La oferta de supervisión humana aún no está construida | Decisión: [human-supervision-and-psm-roster](./human-supervision-and-psm-roster.md). Psychat queda como MotusAI |
 | Attestation de enclave mock | No se puede prometer TEE de contexto | Fase 2–3 |
 | `db:deploy` = `db push` | Sin historial de migraciones en deploy | `prisma/migrations` existe |
 | Stripe Connect en rama local | Bus factor y drift con `main` | Documentado en el spec |

@@ -85,8 +85,8 @@ git revert <bad-commit-sha>
 ### 1.1 One-sentence outcome
 
 **MotusDAO Hub** is a mental-health platform where people register with a wallet, take courses
-(Academia), connect with licensed therapists (PSM), use Psychat for AI guidance and professional
-supervision, and optionally use on-chain identity (Motus Names) — with clinical-grade intake and
+(Academia), connect with licensed therapists (PSM), use Psychat as the MotusAI interface, book
+human clinical supervision between PSMs, and optionally use on-chain identity (Motus Names) — with clinical-grade intake and
 audit trails.
 
 ### 1.2 Capability priorities (scope; current status in STATUS.md)
@@ -97,7 +97,8 @@ audit trails.
 | P0 | Academy catalog + player + progress | Slices 1–6 + Stripe Checkout for paid courses |
 | P0 | Admin course CRUD | Stays in-repo until there is an ops reason to split |
 | P1 | PSM profiles, availability, booking, matching | Public profile, scheduling, private video, SPEI/CLABE |
-| P1 | Psychat (PSM supervisor + usuario) | TEE/E2EE, archive, local RootRouter context; PSM lock-in in flight |
+| P1 | Psychat (MotusAI) | TEE/E2EE, archive, local RootRouter context. AI modes; not the human supervision offer |
+| P1 | Human supervision (PSM → supervisor PSM) | Catalog, availability, pay, room. Locked in [human-supervision-and-psm-roster](./human-supervision-and-psm-roster.md); not built |
 | P2 | Video (Jitsi) | Private server; the Hub mints tokens; no public fallback |
 | P2 | Smart wallets (ZeroDev) | Dormant behind `NEXT_PUBLIC_ENABLE_ZERODEV=false` |
 | P3 | MNS / on-chain profiles | Partial; nice-to-have |
