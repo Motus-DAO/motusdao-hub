@@ -19,7 +19,10 @@ import { Section } from '@/components/ui/Section'
 import { GradientText } from '@/components/ui/GradientText'
 import { CTAButton } from '@/components/ui/CTAButton'
 import { PatientSharedSummariesPanel } from '@/components/clinical-summary/PatientSharedSummariesPanel'
+import { SiweSessionBanner } from '@/components/auth/SiweSessionBanner'
 import { authFetch, fetchAppSession } from '@/lib/auth/client'
+import { useSiweSession } from '@/lib/auth/use-siwe-session'
+import { useWallet } from '@/lib/wallet'
 import { buildVideochatUrl } from '@/lib/jitsi'
 import {
   filterRosterMatches,
@@ -162,6 +165,8 @@ function HistoryMatchCard({ match }: { match: RosterHistoryMatch }) {
 }
 
 export default function MisUsuariosPage() {
+  const { ready, login } = useWallet()
+  const { isSessionReady, sessionState } = useSiweSession()
   const [data, setData] = useState<PsmRosterResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -169,6 +174,7 @@ export default function MisUsuariosPage() {
   const [filterStatus, setFilterStatus] = useState<RosterStatusFilter>('all')
 
   const loadRoster = useCallback(async (signal?: AbortSignal) => {
+    if (!isSessionReady) return
     setLoading(true)
     setError(null)
 
@@ -176,7 +182,7 @@ export default function MisUsuariosPage() {
       const session = await fetchAppSession()
       if (signal?.aborted) return
       if (!session.authenticated || !session.userId) {
-        throw new Error('Necesitas una sesión activa del Hub para ver tus usuarios.')
+        throw new Error('Tu sesión no está vinculada a una cuenta del Hub. Vuelve a firmar o completa tu registro.')
       }
 
       const response = await authFetch(`/api/matching/psm/${session.userId}`, { signal })
@@ -203,13 +209,14 @@ export default function MisUsuariosPage() {
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [])
+  }, [isSessionReady])
 
   useEffect(() => {
+    if (!isSessionReady) return
     const controller = new AbortController()
     void loadRoster(controller.signal)
     return () => controller.abort()
-  }, [loadRoster])
+  }, [isSessionReady, loadRoster])
 
   const filteredActive = useMemo(
     () => (data ? filterRosterMatches(data.activeMatches, searchTerm, filterStatus) : []),
@@ -221,6 +228,49 @@ export default function MisUsuariosPage() {
   )
   const hasVisibleMatches = filteredActive.length + filteredHistory.length > 0
   const hasAnyMatches = Boolean(data && data.activeMatches.length + data.matchHistory.length > 0)
+
+  if (!isSessionReady) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Section>
+          <div className="container mx-auto max-w-xl px-4 sm:px-6">
+            <GlassCard className="p-8 text-center">
+              <Users className="mx-auto mb-4 h-10 w-10 text-mauve-400" />
+              <GradientText as="h1" className="text-3xl font-bold">
+                Mis usuarios
+              </GradientText>
+              {sessionState === 'needs_signature' ? (
+                <div className="mt-5 space-y-4 text-left">
+                  <p className="text-sm text-muted-foreground">
+                    Tu wallet está conectada, pero la bandeja necesita una sesión verificada del Hub.
+                    {process.env.NODE_ENV !== 'production' &&
+                    process.env.NEXT_PUBLIC_ROLE_SWITCHER === 'true'
+                      ? ' El cambio de rol local no crea esta sesión ni otorga permisos de servidor.'
+                      : ''}
+                  </p>
+                  <SiweSessionBanner compact />
+                </div>
+              ) : sessionState === 'no_wallet' ? (
+                <div className="mt-5 space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Conecta tu wallet para verificar tu sesión y cargar tus pacientes.
+                  </p>
+                  <CTAButton className="w-full" disabled={!ready} onClick={() => void login()}>
+                    Conectar wallet
+                  </CTAButton>
+                </div>
+              ) : (
+                <p className="mt-5 flex items-center justify-center text-sm text-muted-foreground">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Verificando tu sesión…
+                </p>
+              )}
+            </GlassCard>
+          </div>
+        </Section>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-background">
