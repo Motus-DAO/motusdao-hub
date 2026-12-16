@@ -289,6 +289,20 @@ Tag de rollback antes del slice auth: `identity-baseline-pre-waap-multiwallet-20
 | Código | `feat/waap-thirdweb-siwe-multilink` — adapter Thirdweb, enum Prisma, `config.test.ts` |
 | Ops | Migración `20261117040000_auth_provider_thirdweb`; mismo `NEXT_PUBLIC_THIRDWEB_CLIENT_ID` que Lab |
 
+### Addendum — compra de Academia con wallet sin cuenta (2026-12-11)
+
+`/academia/<slug>` ya no responde “No se pudo vincular tu sesión. Intenta firmar de nuevo”
+cuando la cookie SIWE es válida pero la wallet no tiene `User`. `resolveEnrollSessionGate()`
+distingue sesión ausente (`missing`) de wallet sin cuenta (`unlinked`); la UI ofrece entrar
+con otra cuenta, escribir a soporte o registrarse, y detecta el caso antes de ir a Stripe.
+Diagnóstico para soporte: [runbook](../docs/runbooks/academy-purchase-session-support.md).
+Admin: nueva vista **Pagos Academia** (`/admin/pagos`, loader compartido con el KPI del
+dashboard) con compradores, monto, estado del acceso, Stripe/orden y filtros; marca cobros sin
+inscripción como “Pagado sin acceso”.
+Gate local: lint 0 errores · `tsc` verde · 258 tests · build verde.
+Flujo actual del psicólogo (entrada, `/registro`, compra, PSM, gates de `userId`):
+[docs/architecture/psychologist-journey.md](../docs/architecture/psychologist-journey.md).
+
 ---
 
-*Estado del Hub · actualizado 2026-11-17 · MotusDAO*
+*Estado del Hub · actualizado 2026-12-11 · MotusDAO*

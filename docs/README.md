@@ -17,6 +17,7 @@
 | Doc | Purpose |
 |-----|---------|
 | [data-layer.md](./architecture/data-layer.md) | Supabase Postgres + Prisma + Storage + RAG |
+| [psychologist-journey.md](./architecture/psychologist-journey.md) | Flujo del psicólogo: entrada, registro, compra, PSM y gates de `userId` |
 | [root-agent.md](./architecture/root-agent.md) | Root Agent SDK integration |
 | [glass-surfaces.md](./architecture/glass-surfaces.md) | Glass UI surfaces and theme tokens |
 | [safe-notes-export.md](./architecture/safe-notes-export.md) | Bitácora export package + key recipe |
