@@ -126,6 +126,11 @@ share the `/_next/static/*` namespace. Before publishing:
    explicit `assetPrefix` for the Hub document (e.g. `https://app.motusdao.org`
    via deployment env) or a middleware/routing solution that keeps document and
    asset origins aligned. Report the evidence before changing domains.
+4. Remote Hub `next/image` requests on the Academia host (`/_next/image?...`)
+   are validated by the landing Vercel image optimizer. The landing project
+   must mirror the Hub's `images.remotePatterns` (Supabase storage and
+   `i.postimg.cc`); otherwise Vercel returns `INVALID_IMAGE_OPTIMIZE_REQUEST` and
+   avatars/covers appear broken only on the Academia domain.
 
 Other static paths to check: `/logo.svg`, `/icon.svg`, `/favicon.ico`,
 `/manifest.json`, `/robots.txt`, and any course cover images from Supabase

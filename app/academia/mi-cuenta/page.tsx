@@ -101,6 +101,7 @@ export default function AcademyAccountPage() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [avatarVersion, setAvatarVersion] = useState(0)
+  const [avatarFailed, setAvatarFailed] = useState(false)
   const [selectedPurchase, setSelectedPurchase] = useState<AcademyPurchase | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -130,6 +131,7 @@ export default function AcademyAccountPage() {
 
       const payload = body as AcademyAccountPayload
       setAccount(payload)
+      setAvatarFailed(false)
       setName(payload.account.name ?? '')
     } catch (loadError) {
       setError(
@@ -229,6 +231,7 @@ export default function AcademyAccountPage() {
 
       const updated = (body as { account: AcademyAccountSummary }).account
       setAccount((current) => (current ? { ...current, account: updated } : current))
+      setAvatarFailed(false)
       setAvatarVersion((version) => version + 1)
       setNotice('Foto de perfil actualizada.')
     } catch (uploadError) {
@@ -344,7 +347,9 @@ export default function AcademyAccountPage() {
   const displayName = account.account.name || account.account.email
   const initial = displayName.trim().charAt(0).toUpperCase() || 'A'
   const avatarSrc = account.account.avatarUrl
-    ? `${account.account.avatarUrl}${account.account.avatarUrl.includes('?') ? '&' : '?'}v=${avatarVersion}`
+    ? avatarVersion > 0
+      ? `${account.account.avatarUrl}${account.account.avatarUrl.includes('?') ? '&' : '?'}v=${avatarVersion}`
+      : account.account.avatarUrl
     : null
   const nameChanged = name.trim() !== (account.account.name ?? '')
 
@@ -389,13 +394,14 @@ export default function AcademyAccountPage() {
         <GlassCard className="p-6 sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
             <div className="flex shrink-0 flex-col items-center gap-3">
-              {avatarSrc ? (
+              {avatarSrc && !avatarFailed ? (
                 <Image
                   src={avatarSrc}
                   alt="Foto de perfil"
                   width={96}
                   height={96}
                   className="h-24 w-24 rounded-full object-cover"
+                  onError={() => setAvatarFailed(true)}
                 />
               ) : (
                 <div
