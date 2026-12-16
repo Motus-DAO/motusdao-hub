@@ -1,7 +1,8 @@
 # MotusDAO 4.0 — Academy standalone launch
 
-> **LOCKED — diseño de producto; implementación pendiente** · 2026-12-15
+> **LOCKED — Hub slices B/A shipped; landing/rewrites + E1 preview pending** · 2026-12-15
 > Owner: Product + Engineering · Release M4-A1 · Rev. 2 · Dos slices con integración secuencial a main.
+> Hub: B `63b1d6d` (Vercel success) · A `69f641b` (Vercel success).
 > Baseline verificada del Hub: `main @ 3f4086f9b342c1b83522c86431931f911fb8a0d7`.
 > Fuente de verdad propuesta: `motusdao-hub/specs/m4-academy-launch.md`.
 > Objetivo: que un psicólogo compre y consuma un curso de Academia sin conocer el Hub, la blockchain ni el onboarding profesional.

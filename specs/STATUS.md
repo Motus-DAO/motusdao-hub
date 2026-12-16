@@ -3,7 +3,7 @@
 > **Único doc de estado.** El detalle vive en los specs; la taxonomía y las fases viven en
 > [platform-harmonize.md](./platform-harmonize.md). No dupliques tablas de estado en otros docs.
 >
-> **Última verificación:** 2026-11-20 · roster slice 1 @ `f7e2496` · Owner: product + eng.
+> **Última verificación:** 2026-12-15 · M4-A1-A @ `69f641b` · Owner: product + eng.
 >
 > Planes: [SDD-safety-plan](../docs/specs/SDD-safety-plan.md) ·
 > [SDD-chat-data](../docs/specs/SDD-chat-data.md) ·
@@ -77,6 +77,11 @@ Catálogo público, player, progreso, edición admin y uploads están implementa
 28-oct los cursos pagados usan Stripe Checkout (`862e2b6`). Los headers de los specs
 `academy-admin-*` siguen en **DRAFT** aunque el flujo existe; es deuda de documentación, no de código.
 
+**M4-A1 (Academia standalone, Hub):** slice B `63b1d6d` (cuenta mínima + login WaaP
+principal) y slice A `69f641b` (layout independiente, catálogo individual, Academia
+fuera del sidebar); ambos con Vercel success. Landing, rewrites y E1 preview:
+[academy-routing](../docs/architecture/academy-routing.md).
+
 ### 2.4 Pagos: terapia, P2P y rampas
 
 **Terapia:** la CLABE/SPEI está en `main` (`3e6a1d4`): el profesional la captura en `/perfil`, el
@@ -127,7 +132,7 @@ Detalle: [spec](./celo-attribution.md).
 
 | Trabajo | Qué falta | Riesgo |
 |---------|-----------|--------|
-| **Academia M4-A1** | Slice B shipped (`63b1d6d`, Vercel success). Slice A (layout/catálogo/navegación) implementado; verificar deployment y landing/rewrites | [SDD](./m4-academy-launch.md) · [runbook B](../docs/runbooks/academy-minimal-account.md) · [routing A](../docs/architecture/academy-routing.md) |
+| **Academia M4-A1** | Hub slices B (`63b1d6d`) y A (`69f641b`) shipped con Vercel success. Falta landing repo/rewrites y E1 preview | [SDD](./m4-academy-launch.md) · [runbook B](../docs/runbooks/academy-minimal-account.md) · [routing A](../docs/architecture/academy-routing.md) |
 | **Mis usuarios — roster slice 1** | QA visual local con cuenta PSM; después validar en producción | Datos reales + métricas implementados en `cc787a9` / `f7e2496`; gate 249/249 y build verdes |
 | **Chat-data slice 6 (data key mode)** | Implementar CD6-1…CD6-5: `account` default, `wallet` avanzado, Psychat archive + bitácora; tag baseline antes del primer commit de código | [slice 6](./chat-data-slice-6-account-wallet-data-key.md) **LOCKED SDD** |
 | **Identity multi-wallet (I2–I4)** | Vercel: `migrate deploy` `20261117082000_linked_wallets`; QA vincular 2ª wallet en `/perfil` + login con ambas | [spec](./identity-waap-thirdweb-siwe-multilink.md) SHIPPED |
@@ -188,13 +193,13 @@ Detalle: [spec](./celo-attribution.md).
 
 | Comando | Resultado |
 |---------|-----------|
-| `npm run lint` | ✅ 0 errores, 22 warnings |
+| `npm run lint` | ✅ 0 errores (warnings preexistentes) |
 | `npx tsc --noEmit` | ✅ pasa |
-| `npm test` | ✅ 48 suites, 144 tests |
+| `npm test` | ✅ 82 suites, 272 tests |
 | `npx prisma validate` | ✅ schema válido |
 | `npm run build` | ✅ pasa |
 
-Última corrida completa: **2026-11-07** (incluye `lib/attribution.test.ts`).
+Última corrida completa: **2026-12-15** (M4-A1-B @ `63b1d6d`, M4-A1-A @ `69f641b`).
 
 El build fallaba por dos motivos además de los tipos: `/sitemap.xml` y las páginas
 `/psicoterapia/pais/*` y `/psicoterapia/especialidades/*` consultaban Postgres durante el
