@@ -4,6 +4,7 @@ import { ReactNode, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import {
+  AlertCircle,
   ArrowLeft,
   BookOpen,
   CheckCircle2,
@@ -42,7 +43,13 @@ import {
   type EnrollmentSummary,
   type PublicCourse,
 } from '@/lib/academy/public-course'
-import { authFetch, fetchAppSession } from '@/lib/auth/client'
+import { authFetch, fetchAppSession, logoutAppSession } from '@/lib/auth/client'
+import {
+  ENROLL_SESSION_COPY,
+  resolveEnrollSessionGate,
+  type EnrollSessionGate,
+} from '@/lib/auth/hub-session'
+import { MOTUS_LEGAL_CONTACT_EMAIL } from '@/lib/legal/constants'
 import { findCachedCourseBySlug, isCoursesCacheFresh } from '@/lib/academy/courses-cache'
 import { renderMarkdown } from '@/lib/academy/markdown'
 import {
@@ -115,6 +122,8 @@ function EnrollmentCTA({
   signError,
   sessionState,
   signing,
+  sessionIssue,
+  switchingAccount,
   stripeEnabled,
   checkoutSuccess,
   checkoutPhase,
@@ -124,6 +133,7 @@ function EnrollmentCTA({
   onEnroll,
   onLogin,
   onSignIn,
+  onSwitchAccount,
 }: {
   course: PublicCourse
   enrollment: EnrollmentSummary | null
@@ -134,6 +144,8 @@ function EnrollmentCTA({
   signError: string | null
   sessionState: string
   signing: boolean
+  sessionIssue: Exclude<EnrollSessionGate, 'ready'> | null
+  switchingAccount: boolean
   stripeEnabled: boolean
   checkoutSuccess: boolean
   checkoutPhase: 'activating' | 'ready' | 'error'
@@ -143,6 +155,7 @@ function EnrollmentCTA({
   onEnroll: () => void
   onLogin: () => void
   onSignIn: () => void
+  onSwitchAccount: () => void
 }) {
   const continueSlug = firstLessonSlug(course)
   const priceLabel = formatPrice(course, payCurrency, usdToMxn)
@@ -258,7 +271,65 @@ function EnrollmentCTA({
           )}
         </div>
       )}
-      {sessionState === 'no_wallet' ? (
+      {sessionIssue ? (
+        <div className="space-y-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-left">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-semibold text-amber-100">
+                {sessionIssue === 'unlinked'
+                  ? 'Tu wallet no está vinculada a una cuenta'
+                  : 'No pudimos guardar tu sesión'}
+              </p>
+              <p className="text-xs leading-relaxed text-amber-100/90">
+                {ENROLL_SESSION_COPY[sessionIssue]}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {sessionIssue === 'missing' ? (
+              <CTAButton
+                type="button"
+                size="sm"
+                className="w-full gap-2 sm:w-auto"
+                onClick={onSignIn}
+                disabled={signing}
+              >
+                {signing && <Loader2 className="h-4 w-4 animate-spin" />}
+                Volver a firmar
+              </CTAButton>
+            ) : (
+              <CTAButton
+                type="button"
+                size="sm"
+                className="w-full gap-2 sm:w-auto"
+                onClick={onSwitchAccount}
+                disabled={switchingAccount}
+              >
+                {switchingAccount && <Loader2 className="h-4 w-4 animate-spin" />}
+                Entrar con otra cuenta
+              </CTAButton>
+            )}
+            <a
+              href={`mailto:${MOTUS_LEGAL_CONTACT_EMAIL}?subject=${encodeURIComponent(
+                'No puedo comprar la membresía: wallet sin cuenta'
+              )}`}
+              className="inline-flex w-full items-center justify-center rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-foreground/90 transition hover:bg-white/5 sm:w-auto"
+            >
+              Escribir a soporte
+            </a>
+          </div>
+          {sessionIssue === 'unlinked' ? (
+            <p className="text-[11px] leading-relaxed text-amber-100/80">
+              ¿Todavía no tienes cuenta?{' '}
+              <Link href="/registro" className="underline underline-offset-2">
+                Créala aquí
+              </Link>{' '}
+              y vuelve a comprar. Si ya tienes cuenta con otra wallet, usa «Entrar con otra cuenta».
+            </p>
+          ) : null}
+        </div>
+      ) : sessionState === 'no_wallet' ? (
         <CTAButton size="lg" className="w-full" onClick={onLogin}>
           Iniciar sesión para {usesStripeCheckout ? 'comprar' : 'inscribirse'}
         </CTAButton>
@@ -297,7 +368,7 @@ function EnrollmentCTA({
           )}
         </CTAButton>
       )}
-      {(actionError || signError) && (
+      {!sessionIssue && (actionError || signError) && (
         <p className="mt-3 text-center text-xs text-red-300">{actionError || signError}</p>
       )}
     </>
@@ -323,6 +394,9 @@ function PraxisBlockView({
   onPayCurrencyChange,
   onLogin,
   onSignIn,
+  sessionIssue,
+  switchingAccount,
+  onSwitchAccount,
 }: {
   course: PublicCourse
   enrollment: EnrollmentSummary | null
@@ -342,6 +416,9 @@ function PraxisBlockView({
   onPayCurrencyChange: (currency: CourseCurrency) => void
   onLogin: () => void
   onSignIn: () => void
+  sessionIssue: Exclude<EnrollSessionGate, 'ready'> | null
+  switchingAccount: boolean
+  onSwitchAccount: () => void
 }) {
   const outcomes = courseLearningOutcomes(course)
   const benefits = (outcomes.length >= 3 ? outcomes : [...PRAXIS_HERO_BENEFITS]).slice(0, 3)
@@ -470,6 +547,8 @@ function PraxisBlockView({
                   signError={signError}
                   sessionState={sessionState}
                   signing={signing}
+                  sessionIssue={sessionIssue}
+                  switchingAccount={switchingAccount}
                   stripeEnabled={stripeEnabled}
                   checkoutSuccess={checkoutSuccess}
                   checkoutPhase={checkoutPhase}
@@ -479,6 +558,7 @@ function PraxisBlockView({
                   onEnroll={onEnroll}
                   onLogin={onLogin}
                   onSignIn={onSignIn}
+                  onSwitchAccount={onSwitchAccount}
                 />
               </GlassCard>
             </section>
@@ -514,6 +594,9 @@ function CourseDetailView({
   onPayCurrencyChange,
   onLogin,
   onSignIn,
+  sessionIssue,
+  switchingAccount,
+  onSwitchAccount,
 }: {
   course: PublicCourse
   enrollment: EnrollmentSummary | null
@@ -533,6 +616,9 @@ function CourseDetailView({
   onPayCurrencyChange: (currency: CourseCurrency) => void
   onLogin: () => void
   onSignIn: () => void
+  sessionIssue: Exclude<EnrollSessionGate, 'ready'> | null
+  switchingAccount: boolean
+  onSwitchAccount: () => void
 }) {
   const lessonCount = courseLessonCount(course)
   const duration = courseDuration(course)
@@ -597,6 +683,8 @@ function CourseDetailView({
                   signError={signError}
                   sessionState={sessionState}
                   signing={signing}
+                  sessionIssue={sessionIssue}
+                  switchingAccount={switchingAccount}
                   stripeEnabled={stripeEnabled}
                   checkoutSuccess={checkoutSuccess}
                   checkoutPhase={checkoutPhase}
@@ -606,6 +694,7 @@ function CourseDetailView({
                   onEnroll={onEnroll}
                   onLogin={onLogin}
                   onSignIn={onSignIn}
+                  onSwitchAccount={onSwitchAccount}
                 />
               </GlassCard>
             </aside>
@@ -772,7 +861,7 @@ function CourseDetailView({
 
 export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; fallback?: ReactNode }) {
   const slug = resolveRouteBlockSlug(rawSlug)
-  const { login, authenticated, ready } = useWallet()
+  const { login, logout, authenticated, ready } = useWallet()
   const { sessionState, signing, signError, signIn, isSessionReady } = useSiweSession()
 
   const [course, setCourse] = useState<PublicCourse | null>(() => findCachedCourseBySlug(slug))
@@ -783,6 +872,8 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
   const [enrolling, setEnrolling] = useState(false)
   const [paymentConfirming, setPaymentConfirming] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [sessionIssue, setSessionIssue] = useState<Exclude<EnrollSessionGate, 'ready'> | null>(null)
+  const [switchingAccount, setSwitchingAccount] = useState(false)
   const [stripeEnabled, setStripeEnabled] = useState(false)
   const [checkoutSuccess, setCheckoutSuccess] = useState(false)
   const [redirectingToCourse, setRedirectingToCourse] = useState(false)
@@ -840,10 +931,14 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
 
     const session = await fetchAppSession()
     if (!session.userId) {
+      // A verified cookie with no user means the signer wallet has no account.
+      // Surface it before checkout instead of failing after a signature.
+      setSessionIssue(session.authenticated ? 'unlinked' : null)
       setEnrollment(null)
       return null
     }
 
+    setSessionIssue(null)
     const enrollments = await fetchUserEnrollments(session.userId, signal, force ? { force: true } : undefined)
     if (signal?.aborted) return
     const match = enrollments.find((item) => item.courseId === courseId) ?? null
@@ -1010,6 +1105,7 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
     if (!course) return
     setEnrolling(true)
     setActionError(null)
+    setSessionIssue(null)
 
     try {
       if (!authenticated) {
@@ -1025,8 +1121,10 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
         session = await fetchAppSession()
       }
 
-      if (!session.userId) {
-        setActionError('No se pudo vincular tu sesión. Intenta firmar de nuevo.')
+      const gate = resolveEnrollSessionGate(session)
+      const userId = session.userId
+      if (gate !== 'ready' || !userId) {
+        setSessionIssue(gate === 'ready' ? 'unlinked' : gate)
         return
       }
 
@@ -1035,7 +1133,7 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            userId: session.userId,
+            userId,
             courseId: course.id,
             currency: payCurrency,
           }),
@@ -1058,7 +1156,7 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
       const response = await authFetch('/api/enrollments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: session.userId, courseId: course.id }),
+        body: JSON.stringify({ userId, courseId: course.id }),
       })
 
       if (!response.ok) {
@@ -1100,6 +1198,21 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
     await handleEnroll()
   }
 
+  const handleSwitchAccount = async () => {
+    setSwitchingAccount(true)
+    setActionError(null)
+    setSessionIssue(null)
+    setEnrollment(null)
+    invalidateUserEnrollmentsCache()
+    try {
+      await logoutAppSession().catch(() => undefined)
+      await logout().catch(() => undefined)
+      await login()
+    } finally {
+      setSwitchingAccount(false)
+    }
+  }
+
   const checkoutPhase: 'activating' | 'ready' | 'error' = checkoutSuccess
     ? enrollment
       ? 'ready'
@@ -1120,6 +1233,8 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
       signError,
       sessionState: ready ? sessionState : 'loading',
       signing,
+      sessionIssue,
+      switchingAccount,
       stripeEnabled,
       checkoutSuccess,
       checkoutPhase,
@@ -1128,6 +1243,7 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
       onPayCurrencyChange: setCurrencyPreference,
       onLogin: () => void login(),
       onSignIn: () => void handleSignInAndEnroll(),
+      onSwitchAccount: () => void handleSwitchAccount(),
     }
     if (course.slug === PRAXIS_BLOCK_SLUG) {
       return <PraxisBlockView {...viewProps} />

@@ -35,6 +35,15 @@ export async function POST(request: NextRequest) {
 
     const user = await findUserForSignerAddress(address)
 
+    if (!user) {
+      // Support trace for "wallet verified but no account" tickets. Only the
+      // public signer address + provider are logged; never the SIWE message.
+      console.warn('[auth/verify] signer has no Hub account', {
+        address: address.toLowerCase(),
+        authProvider: body.authProvider ?? null,
+      })
+    }
+
     if (
       user &&
       body.authProvider &&

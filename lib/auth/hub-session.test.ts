@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   classifyProfileLoadError,
+  ENROLL_SESSION_COPY,
   profileAccessGateCopy,
   profileLoadErrorMessage,
+  resolveEnrollSessionGate,
   resolveProfileAccessGate,
   resolveProfileSessionAccess,
   runHubSessionBootstrap,
@@ -197,6 +199,28 @@ describe('Hub session + /perfil auth', () => {
     assert.equal(gate, 'needs_signature')
     assert.match(profileAccessGateCopy(gate).title, /Confirma tu sesión/i)
     assert.doesNotMatch(profileAccessGateCopy(gate).title, /^Error$/)
+  })
+
+  it('Academy purchase: verified session with no user is "unlinked", never a sign-again loop', () => {
+    assert.equal(
+      resolveEnrollSessionGate({ authenticated: true, userId: 'user_1' }),
+      'ready'
+    )
+    assert.equal(
+      resolveEnrollSessionGate({ authenticated: true, userId: null }),
+      'unlinked'
+    )
+    // No cookie after signing (Safari/private mode/cookies blocked).
+    assert.equal(
+      resolveEnrollSessionGate({ authenticated: false, userId: null }),
+      'missing'
+    )
+    assert.equal(resolveEnrollSessionGate(null), 'missing')
+
+    assert.match(ENROLL_SESSION_COPY.unlinked, /no está vinculada a una cuenta/i)
+    assert.match(ENROLL_SESSION_COPY.unlinked, /mismo método/i)
+    assert.doesNotMatch(ENROLL_SESSION_COPY.unlinked, /firmar de nuevo/i)
+    assert.match(ENROLL_SESSION_COPY.missing, /cookies/i)
   })
 
   it('Signing in progress stays on signature gate, not Cargando perfil', () => {

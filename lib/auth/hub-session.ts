@@ -80,6 +80,33 @@ export async function runHubSessionBootstrap(input: {
   }
 }
 
+/**
+ * Purchase/enrollment flows need a verified SIWE session *and* a Hub user
+ * behind it. A verified session with `userId: null` means the signer wallet
+ * is not linked to any account (different login method, another wallet, or a
+ * soft-deleted user), so retrying the signature can never succeed.
+ */
+export type EnrollSessionGate = 'ready' | 'unlinked' | 'missing'
+
+export function resolveEnrollSessionGate(
+  session: { authenticated: boolean; userId: string | null } | null | undefined
+): EnrollSessionGate {
+  if (!session?.authenticated) return 'missing'
+  if (!session.userId) return 'unlinked'
+  return 'ready'
+}
+
+/** Locked ES copy for the two dead-end states above (no "firma de nuevo" loops). */
+export const ENROLL_SESSION_COPY: Record<
+  Exclude<EnrollSessionGate, 'ready'>,
+  string
+> = {
+  unlinked:
+    'Verificamos tu wallet, pero no está vinculada a una cuenta de MotusDAO. Entra con la misma wallet o el mismo método (Human/correo, Google o wallet externa) con el que te registraste y vuelve a intentar.',
+  missing:
+    'Firmaste tu wallet, pero el navegador no guardó la sesión. Activa las cookies (o evita el modo privado) y vuelve a firmar.',
+}
+
 export function resolveProfileSessionAccess(
   session: HubSessionSnapshot | null
 ): ProfileSessionAccess {
