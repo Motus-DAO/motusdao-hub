@@ -34,7 +34,7 @@ import {
   type PublicCourse,
 } from '@/lib/academy/public-course'
 import { formatCoursePriceInCurrency, type CourseCurrency } from '@/lib/academy/course-pricing'
-import { isRouteBlockSlug, PRAXIS_BLOCK_SLUG } from '@/lib/academy/praxis-catalog'
+import { isPublicCatalogCourse } from '@/lib/academy/public-catalog'
 import { sortRouteBlockCourses } from '@/lib/academy/route-blocks'
 import { authFetch, fetchAppSession } from '@/lib/auth/client'
 
@@ -56,11 +56,11 @@ function formatPrice(
   return formatCoursePriceInCurrency(course, displayCurrency, usdToMxn)
 }
 
-function blockCtaLabel(enrollment: EnrollmentSummary | undefined) {
-  if (!enrollment) return 'Ver bloque'
-  if (enrollment.completed) return 'Revisar bloque'
-  if (enrollment.progress > 0) return 'Continuar bloque'
-  return 'Comenzar bloque'
+function courseCtaLabel(enrollment: EnrollmentSummary | undefined) {
+  if (!enrollment) return 'Ver curso'
+  if (enrollment.completed) return 'Revisar curso'
+  if (enrollment.progress > 0) return 'Continuar curso'
+  return 'Comenzar curso'
 }
 
 export default function AcademiaPage() {
@@ -83,6 +83,15 @@ export default function AcademiaPage() {
     enrollment: EnrollmentSummary
     course: PublicCourse
   } | null>(null)
+
+  useEffect(() => {
+    const openIfTargeted = () => {
+      if (window.location.hash === '#mis-cursos') setPurchasedOpen(true)
+    }
+    openIfTargeted()
+    window.addEventListener('hashchange', openIfTargeted)
+    return () => window.removeEventListener('hashchange', openIfTargeted)
+  }, [])
 
   useEffect(() => {
     try {
@@ -140,14 +149,14 @@ export default function AcademiaPage() {
     fetchPublishedCourses(controller.signal, { force: true })
       .then((data) => {
         if (controller.signal.aborted) return
-        setCourses(sortRouteBlockCourses(data.filter((course) => course.slug !== 'curso-online')))
+        setCourses(sortRouteBlockCourses(data.filter(isPublicCatalogCourse)))
         setResolved(true)
       })
       .catch((fetchError) => {
         if (controller.signal.aborted) return
         if (fetchError instanceof DOMException && fetchError.name === 'AbortError') return
         setCourses([])
-        setError(fetchError instanceof Error ? fetchError.message : 'No se pudieron cargar los bloques')
+        setError(fetchError instanceof Error ? fetchError.message : 'No se pudieron cargar los cursos')
         setResolved(true)
       })
       .finally(() => {
@@ -189,19 +198,19 @@ export default function AcademiaPage() {
     return () => controller.abort()
   }, [reloadKey])
 
-  const routeBlockCourses = useMemo(
-    () => courses.filter((course) => isRouteBlockSlug(course.slug)),
+  const catalogCourses = useMemo(
+    () => courses.filter(isPublicCatalogCourse),
     [courses]
   )
   const categories = useMemo(
-    () => ['Todos', ...Array.from(new Set(routeBlockCourses.map((course) => course.category || 'General'))).sort()],
-    [routeBlockCourses]
+    () => ['Todos', ...Array.from(new Set(catalogCourses.map((course) => course.category || 'General'))).sort()],
+    [catalogCourses]
   )
   const visibleCourses = selectedCategory === 'Todos'
-    ? routeBlockCourses
-    : routeBlockCourses.filter((course) => (course.category || 'General') === selectedCategory)
-  const lessonCount = courses.reduce((total, course) => total + courseLessonCount(course), 0)
-  const ratedCourses = courses.filter((course) => Number(course.rating || 0) > 0)
+    ? catalogCourses
+    : catalogCourses.filter((course) => (course.category || 'General') === selectedCategory)
+  const lessonCount = catalogCourses.reduce((total, course) => total + courseLessonCount(course), 0)
+  const ratedCourses = catalogCourses.filter((course) => Number(course.rating || 0) > 0)
   const averageRating = ratedCourses.length > 0
     ? ratedCourses.reduce((total, course) => total + Number(course.rating || 0), 0) / ratedCourses.length
     : 0
@@ -285,7 +294,7 @@ export default function AcademiaPage() {
                   Academia MotusDAO
                 </GradientText>
                 <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-                  Aprende y crece en tu bienestar mental
+                  Cursos individuales de formación clínica
                 </p>
               </div>
             </div>
@@ -298,10 +307,10 @@ export default function AcademiaPage() {
             className="mb-8 grid grid-cols-2 gap-3 sm:mb-10 sm:gap-4 lg:grid-cols-4"
           >
             {[
-              { label: 'Bloques disponibles', value: routeBlockCourses.length, icon: BookOpen, color: 'text-blue-400' },
+              { label: 'Cursos disponibles', value: catalogCourses.length, icon: BookOpen, color: 'text-blue-400' },
               { label: 'Lecciones publicadas', value: lessonCount, icon: Layers3, color: 'text-green-400' },
               {
-                label: 'Bloques completados',
+                label: 'Cursos completados',
                 value: enrollmentsByCourseId.size > 0 ? completedCount : '—',
                 icon: CheckCircle2,
                 color: 'text-emerald-400',
@@ -324,7 +333,8 @@ export default function AcademiaPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.1 }}
-              className="mb-10"
+              id="mis-cursos"
+              className="mb-10 scroll-mt-24"
             >
               <GlassCard className="overflow-hidden border-green-500/20">
                 <button
@@ -339,15 +349,15 @@ export default function AcademiaPage() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-lg font-bold sm:text-xl">Mis cursos comprados</h2>
+                        <h2 className="text-lg font-bold sm:text-xl">Mis cursos</h2>
                         <span className="rounded-full border border-green-400/30 bg-green-500/15 px-2.5 py-0.5 text-xs font-medium text-green-300">
                           {myPurchasedCourses.length}
                         </span>
                       </div>
                       <p className="mt-0.5 text-sm text-muted-foreground">
                         {purchasedOpen
-                          ? 'Toca para ocultar tus bloques adquiridos'
-                          : 'Toca para ver y continuar tus bloques adquiridos'}
+                          ? 'Toca para ocultar tus cursos'
+                          : 'Toca para ver y continuar tus cursos'}
                       </p>
                     </div>
                   </div>
@@ -392,7 +402,7 @@ export default function AcademiaPage() {
                               : `/academia/${course.slug}`
                             const ctaLabel = !isMembershipActive
                               ? 'Renovar membresía'
-                              : blockCtaLabel(enrollment)
+                              : courseCtaLabel(enrollment)
 
                             return (
                               <motion.div
@@ -519,7 +529,7 @@ export default function AcademiaPage() {
               <div className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-600">
                 <Play className="h-4 w-4 text-white" />
               </div>
-              <h2 className="text-xl font-bold sm:text-2xl">Bloques de la ruta PSM</h2>
+              <h2 className="text-xl font-bold sm:text-2xl">Cursos disponibles</h2>
             </div>
             <div
               role="group"
@@ -542,7 +552,7 @@ export default function AcademiaPage() {
 
           {loading ? (
             <GlassCard className="flex min-h-64 items-center justify-center text-muted-foreground">
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Cargando bloques...
+              <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Cargando cursos...
             </GlassCard>
           ) : error ? (
             <GlassCard className="flex min-h-64 flex-col items-center justify-center p-8 text-center">
@@ -551,17 +561,17 @@ export default function AcademiaPage() {
               <p className="mb-5 mt-2 text-sm text-muted-foreground">{error}</p>
               <CTAButton onClick={() => setReloadKey((value) => value + 1)}>Reintentar</CTAButton>
             </GlassCard>
-          ) : resolved && routeBlockCourses.length === 0 ? (
+          ) : resolved && catalogCourses.length === 0 ? (
             <GlassCard className="flex min-h-64 flex-col items-center justify-center p-8 text-center">
               <GraduationCap className="mb-3 h-12 w-12 text-mauve-400" />
-              <h3 className="text-lg font-semibold">Próximamente nuevos bloques</h3>
+              <h3 className="text-lg font-semibold">Próximamente nuevos cursos</h3>
               <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                Estamos preparando contenido para la Academia MotusDAO. Vuelve pronto para conocer las novedades.
+                Estamos preparando cursos para la Academia MotusDAO. Vuelve pronto para conocer las novedades.
               </p>
             </GlassCard>
           ) : visibleCourses.length === 0 ? (
             <GlassCard className="p-8 text-center text-muted-foreground">
-              No hay bloques publicados en esta categoría.
+              No hay cursos publicados en esta categoría.
             </GlassCard>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3">
@@ -569,7 +579,7 @@ export default function AcademiaPage() {
                 const duration = courseDuration(course)
                 const lessons = courseLessonCount(course)
                 const enrollment = enrollmentsByCourseId.get(course.id)
-                const ctaLabel = blockCtaLabel(enrollment)
+                const ctaLabel = courseCtaLabel(enrollment)
                 return (
                   <motion.div
                     key={course.id}
@@ -685,19 +695,6 @@ export default function AcademiaPage() {
             </div>
           )}
 
-          {!loading && !error && routeBlockCourses.some((course) => course.slug === PRAXIS_BLOCK_SLUG) && (
-            <GlassCard className="mt-8 p-5 sm:p-6">
-              <p className="text-xs font-medium uppercase tracking-wide text-mauve-400">03 — Praxis</p>
-              <h3 className="mt-1 text-lg font-semibold sm:text-xl">Elige formación</h3>
-              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-                La primera colección de formación clínica de Praxis parte del trabajo desarrollado por Maestro Benjamin Buzali.
-                Praxis está diseñado para crecer con nuevas áreas de formación.
-              </p>
-              <Link href={`/academia/${PRAXIS_BLOCK_SLUG}#catalogo`} className="mt-4 inline-block">
-                <CTAButton>Ver catálogo de Praxis</CTAButton>
-              </Link>
-            </GlassCard>
-          )}
         </div>
       </Section>
 

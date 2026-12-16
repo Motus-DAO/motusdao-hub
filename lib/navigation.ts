@@ -57,10 +57,6 @@ export const getNavigationGroups = (
     { title: null, items: [{ name: 'Inicio', href: '/', icon: 'Home' }] },
     { title: 'Práctica', items: practice },
     { title: 'Finanzas', items: finance },
-    {
-      title: 'Aprender',
-      items: [{ name: 'Academia', href: '/academia', icon: 'GraduationCap' }],
-    },
     { title: 'Cuenta', items: account },
   ]
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { useUIStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { MottyWidget } from '@/components/motty/MottyWidget'
@@ -15,7 +16,10 @@ import { Footer } from './Footer'
 const MOBILE_BREAKPOINT = 1024
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
   const { sidebarOpen, setSidebarOpen } = useUIStore()
+  const isAcademyRoute =
+    pathname === '/academia' || pathname.startsWith('/academia/')
   const roleSwitcherEnabled =
     process.env.NODE_ENV !== 'production' &&
     process.env.NEXT_PUBLIC_ROLE_SWITCHER === 'true'
@@ -48,6 +52,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       scrollRoot.style.overflow = previousOverflow
     }
   }, [sidebarOpen])
+
+  if (isAcademyRoute) {
+    // Academia has its own layout (components/academy/AcademyShell).
+    return <>{children}</>
+  }
 
   return (
     <div className="min-h-screen bg-background overflow-x-hidden">

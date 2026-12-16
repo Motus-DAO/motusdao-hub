@@ -127,7 +127,7 @@ Detalle: [spec](./celo-attribution.md).
 
 | Trabajo | Qué falta | Riesgo |
 |---------|-----------|--------|
-| **Academia M4-A1** | Verificar deployment y QA E2E del slice B (compra sin fricción); slice A pendiente | [SDD](./m4-academy-launch.md) · [runbook B](../docs/runbooks/academy-minimal-account.md) · código B en `main` |
+| **Academia M4-A1** | Slice B shipped (`63b1d6d`, Vercel success). Slice A (layout/catálogo/navegación) implementado; verificar deployment y landing/rewrites | [SDD](./m4-academy-launch.md) · [runbook B](../docs/runbooks/academy-minimal-account.md) · [routing A](../docs/architecture/academy-routing.md) |
 | **Mis usuarios — roster slice 1** | QA visual local con cuenta PSM; después validar en producción | Datos reales + métricas implementados en `cc787a9` / `f7e2496`; gate 249/249 y build verdes |
 | **Chat-data slice 6 (data key mode)** | Implementar CD6-1…CD6-5: `account` default, `wallet` avanzado, Psychat archive + bitácora; tag baseline antes del primer commit de código | [slice 6](./chat-data-slice-6-account-wallet-data-key.md) **LOCKED SDD** |
 | **Identity multi-wallet (I2–I4)** | Vercel: `migrate deploy` `20261117082000_linked_wallets`; QA vincular 2ª wallet en `/perfil` + login con ambas | [spec](./identity-waap-thirdweb-siwe-multilink.md) SHIPPED |

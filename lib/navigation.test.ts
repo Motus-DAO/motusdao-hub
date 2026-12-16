@@ -39,11 +39,18 @@ describe('role-aware navigation', () => {
     const groups = getNavigationGroups('psm')
     assert.deepEqual(
       groups.map((group) => group.title),
-      [null, 'Práctica', 'Finanzas', 'Aprender', 'Cuenta']
+      [null, 'Práctica', 'Finanzas', 'Cuenta']
     )
     assert.equal(
       groups.flatMap((group) => group.items).filter((item) => item.href === '/').length,
       1
     )
+  })
+
+  it('Academia is not in the Hub sidebar for any role', () => {
+    for (const role of ['usuario', 'psm', 'admin'] as const) {
+      assert.equal(links(role).includes('/academia'), false)
+      assert.equal(links(role, true).includes('/academia'), false)
+    }
   })
 })

@@ -104,15 +104,15 @@ function LockedLessonPanel({
 
   const description = usesStripeCheckout
     ? monthlyMembership
-      ? `Este bloque requiere una membresía mensual (${priceLabel}) para acceder a esta lección.`
-      : `Este bloque requiere pago (${priceLabel}) para acceder a esta lección.`
+      ? `Este curso requiere una membresía mensual (${priceLabel}) para acceder a esta lección.`
+      : `Este curso requiere pago (${priceLabel}) para acceder a esta lección.`
     : complimentaryQaEnroll
       ? monthlyMembership
         ? `Membresía comercial (${priceLabel}). En QA puedes inscribirte sin cobro para acceder a esta lección.`
         : `Precio comercial (${priceLabel}). En QA puedes inscribirte sin cobro para acceder a esta lección.`
       : paidCourse && !stripeEnabled
-        ? 'Este bloque requiere pago, pero el checkout no está disponible en este momento.'
-        : 'Inscríbete en el bloque para acceder a esta lección.'
+        ? 'Este curso requiere pago, pero el checkout no está disponible en este momento.'
+        : 'Inscríbete en el curso para acceder a esta lección.'
 
   const ctaLabel = usesStripeCheckout
     ? monthlyMembership
@@ -120,7 +120,7 @@ function LockedLessonPanel({
       : 'Comprar e inscribirse'
     : complimentaryQaEnroll
       ? 'Inscribirse (QA sin cobro)'
-      : 'Inscribirse al bloque'
+      : 'Inscribirse al curso'
 
   return (
     <GlassCard className="p-8 text-center">
@@ -133,7 +133,7 @@ function LockedLessonPanel({
           {enrolling ? 'Procesando…' : ctaLabel}
         </CTAButton>
         <Link href={`/academia/${courseSlug}`}>
-          <CTAButton variant="secondary">Ver bloque</CTAButton>
+          <CTAButton variant="secondary">Ver curso</CTAButton>
         </Link>
       </div>
       {usesStripeCheckout && (
@@ -314,7 +314,7 @@ function LessonCompleteConfirmDialog({
           ¿Leíste esta lección?
         </h2>
         <p className="mb-5 text-sm leading-relaxed text-muted-foreground">
-          Al confirmar, la marcaremos como completada y actualizaremos tu progreso en el bloque.
+          Al confirmar, la marcaremos como completada y actualizaremos tu progreso en el curso.
           Puedes regresar a ella en cualquier momento, siempre que tengas acceso a la plataforma.
         </p>
 
@@ -330,7 +330,7 @@ function LessonCompleteConfirmDialog({
           </CTAButton>
           <CTAButton type="button" size="sm" onClick={onConfirm} disabled={confirming} className="gap-2">
             {confirming && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isLastLesson ? 'Completar bloque' : 'Confirmar y continuar'}
+            {isLastLesson ? 'Completar curso' : 'Confirmar y continuar'}
           </CTAButton>
         </div>
       </div>
@@ -603,7 +603,7 @@ export function LessonPlayer({
       // (preview only unlocks reading, not saving completion).
       if (!enrollment) {
         if (courseRequiresPayment(course) && stripeEnabled) {
-          throw new Error('Debes inscribirte al bloque (pago) para guardar progreso.')
+          throw new Error('Debes inscribirte al curso (pago) para guardar progreso.')
         }
 
         const enrollResponse = await authFetch('/api/enrollments', {
@@ -613,7 +613,7 @@ export function LessonPlayer({
         })
         if (!enrollResponse.ok) {
           const body = (await enrollResponse.json().catch(() => ({}))) as { error?: string }
-          throw new Error(body.error || 'Debes inscribirte al bloque para guardar progreso.')
+          throw new Error(body.error || 'Debes inscribirte al curso para guardar progreso.')
         }
         const enrollBody = (await enrollResponse.json()) as { enrollment?: EnrollmentSummary }
         if (enrollBody.enrollment) {
@@ -634,7 +634,7 @@ export function LessonPlayer({
       return true
     } catch (markError) {
       if (markError instanceof Error && markError.message === 'NOT_ENROLLED') {
-        setActionError('Debes inscribirte al bloque para guardar progreso.')
+        setActionError('Debes inscribirte al curso para guardar progreso.')
       } else {
         setActionError(markError instanceof Error ? markError.message : 'Error al marcar completada')
       }
@@ -661,7 +661,7 @@ export function LessonPlayer({
           <h1 className="mb-2 text-xl font-semibold">No pudimos cargar la lección</h1>
           <p className="mb-6 text-sm text-muted-foreground">{error || 'Error desconocido'}</p>
           <Link href={`/academia/${courseSlug}`}>
-            <CTAButton>Volver al bloque</CTAButton>
+            <CTAButton>Volver al curso</CTAButton>
           </Link>
         </GlassCard>
       </div>
@@ -835,7 +835,7 @@ export function LessonPlayer({
                     {!isEnrolled && (
                       <div className="mb-6 flex flex-col gap-3 rounded-xl border border-mauve-400/25 bg-mauve-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-sm text-mauve-100/90">
-                          Estás viendo una vista previa. Inscríbete para guardar tu progreso en el bloque.
+                          Estás viendo una vista previa. Inscríbete para guardar tu progreso en el curso.
                         </p>
                         <CTAButton
                           size="sm"
@@ -878,14 +878,14 @@ export function LessonPlayer({
                           {markingComplete ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : null}
-                          {nextLesson ? 'Siguiente lección' : 'Completar bloque'}
+                          {nextLesson ? 'Siguiente lección' : 'Completar curso'}
                           {!markingComplete && <ArrowRight className="h-4 w-4" />}
                         </CTAButton>
                       ) : isLessonComplete && enrollment?.completed ? (
                         <Link href={`/academia/${courseSlug}`}>
                           <CTAButton variant="primary" className="gap-2">
                             <CheckCircle2 className="h-4 w-4" />
-                            Bloque completado
+                            Curso completado
                           </CTAButton>
                         </Link>
                       ) : null}
