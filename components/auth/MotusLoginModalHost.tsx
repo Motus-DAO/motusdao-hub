@@ -1,6 +1,5 @@
 'use client'
 
-import { useEffect } from 'react'
 import { MotusLoginModal } from '@/components/auth/MotusLoginModal'
 import { useUIStore } from '@/lib/store'
 import { useWalletContext } from '@/lib/wallet/WalletContext'
@@ -15,12 +14,6 @@ export function MotusLoginModalHost() {
   const completeLoginModal = useUIStore((s) => s.completeLoginModal)
   const { authenticated } = useWalletContext()
 
-  useEffect(() => {
-    if (open && authenticated) {
-      completeLoginModal()
-    }
-  }, [authenticated, completeLoginModal, open])
-
   const handleClose = () => {
     if (authenticated) {
       completeLoginModal()
@@ -33,6 +26,7 @@ export function MotusLoginModalHost() {
     <MotusLoginModal
       isOpen={open}
       onClose={handleClose}
+      onSuccess={completeLoginModal}
       location={location}
     />
   )

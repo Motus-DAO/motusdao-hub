@@ -25,13 +25,21 @@ import { trackCta } from '@/lib/track-cta'
 export type MotusLoginModalProps = {
   isOpen: boolean
   onClose: () => void
+  /** Completes the pending login waiter after the provider finishes its flow. */
+  onSuccess?: () => void
   /** For analytics (e.g. topbar, booking). */
   location?: string
+}
+
+function isCancelledLogin(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  return /cancel|closed/i.test(error.message)
 }
 
 export function MotusLoginModal({
   isOpen,
   onClose,
+  onSuccess,
   location = 'modal',
 }: MotusLoginModalProps) {
   const { theme } = useUIStore()
@@ -87,15 +95,21 @@ export function MotusLoginModal({
       } else {
         await connectDirect()
       }
-      // Authentication state closes the modal through MotusLoginModalHost.
-      // Calling onClose here can race that update and reject the login waiter
-      // as "cancelled" before the authenticated state arrives.
+      // Wait for the provider to finish its entire login flow before closing.
+      // Closing on the authenticated flag alone can race WaaP's email/consent
+      // step and leave the next SIWE signature request competing with it.
+      if (onSuccess) onSuccess()
+      else onClose()
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo abrir el inicio de sesión. Intenta de nuevo.'
-      )
+      if (isCancelledLogin(err)) {
+        onClose()
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo abrir el inicio de sesión. Intenta de nuevo.'
+        )
+      }
     } finally {
       setLoading(false)
     }

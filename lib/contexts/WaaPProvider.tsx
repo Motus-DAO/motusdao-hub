@@ -395,7 +395,7 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
 
       if (loginType === null) {
         console.log('[WAAP] User cancelled login')
-        return
+        throw new Error('Inicio de sesión cancelado')
       }
 
       // Stay non-interactive after login. A second eth_requestAccounts call can

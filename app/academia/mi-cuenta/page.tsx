@@ -284,6 +284,10 @@ export default function AcademyAccountPage() {
               {signing ? 'Firmando…' : 'Firmar sesión'}
             </CTAButton>
           </div>
+          <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+            Se abrirá la ventana de firma de tu wallet. Si usas Human Tech/WaaP, puede quedar
+            detrás del navegador; en MetaMask, abre la extensión y acepta la solicitud.
+          </p>
         </GlassCard>
       </AccountFrame>
     )
