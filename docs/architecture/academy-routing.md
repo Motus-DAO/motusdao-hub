@@ -149,6 +149,10 @@ Storage (remote allowlist already includes `**.supabase.co`). Avoid rewriting
 - Allowed SIWE hosts include `app.motusdao.org`, `academia.motusdao.org`,
   `NEXT_PUBLIC_APP_URL`/`NEXT_PUBLIC_SITE_URL` and `SIWE_ALLOWED_DOMAINS`.
   Add preview hosts explicitly to `SIWE_ALLOWED_DOMAINS` on both projects.
+- Because Academy embeds the Metaverso, `/academia/*` pages on the Hub allow
+  `https://academia.motusdao.org` as a frame ancestor in their CSP. Without it,
+  opening `app.motusdao.org/academia/...` from inside the embedded Metaverso is
+  blocked by the browser even though the route itself returns 200.
 - Nonce issuance prefers the validated browser `Origin`/`Referer`, so a WaaP
   signature requested from `academia.motusdao.org` receives a SIWE message whose
   domain and URI match Academia, not the internal Hub host. Without this, WaaP
