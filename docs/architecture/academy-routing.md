@@ -21,6 +21,10 @@ stay in the Hub. The Hub also still serves `/academia/*` directly for old links.
   old enrollments still listed under “Mis cursos”).
 - `/academia/[courseId]` — public course detail, price, curriculum, buy/login.
 - `/academia/[courseId]/leccion/[lessonSlug]` — private player/progress.
+- `/academia/biblioteca` — in-app iframe of the existing metaverse library map
+  (`~/motusdao/biblioteca.wam`), with an option to open it in a new tab.
+- `/academia/metaverso` — in-app iframe of the Academy metaverse world
+  (`~/motusdao/academy.wam`), with an option to open it in a new tab.
 - `/academia/mi-cuenta` — authenticated account surface: profile photo, editable
   name, account email, appearance preferences, purchase history/receipts and
   logout. It reuses `User`, `Profile`, session auth and existing order/payment

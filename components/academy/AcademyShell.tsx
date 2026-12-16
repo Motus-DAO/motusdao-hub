@@ -25,8 +25,7 @@ type AcademyNavItem = {
   label: string
   href: string
   icon: typeof BookOpen
-  external?: boolean
-  active: 'catalog' | 'courses' | 'profile' | 'external'
+  active: 'catalog' | 'courses' | 'profile' | 'biblioteca' | 'metaverso'
 }
 
 const ACADEMY_NAV: AcademyNavItem[] = [
@@ -44,17 +43,15 @@ const ACADEMY_NAV: AcademyNavItem[] = [
   },
   {
     label: 'Biblioteca',
-    href: 'https://metaverso.motusdao.org/~/motusdao/biblioteca.wam',
+    href: '/academia/biblioteca',
     icon: Library,
-    external: true,
-    active: 'external',
+    active: 'biblioteca',
   },
   {
     label: 'Metaverso',
-    href: 'https://metaverso.motusdao.org',
+    href: '/academia/metaverso',
     icon: Globe,
-    external: true,
-    active: 'external',
+    active: 'metaverso',
   },
   {
     label: 'Perfil',
@@ -126,10 +123,21 @@ export function AcademyShell({ children }: { children: React.ReactNode }) {
     }
     if (item.active === 'catalog') {
       if (pathname === '/academia') return hash !== '#mis-cursos'
-      return pathname.startsWith('/academia/') && !pathname.startsWith('/academia/mi-cuenta')
+      return (
+        pathname.startsWith('/academia/') &&
+        !pathname.startsWith('/academia/mi-cuenta') &&
+        !pathname.startsWith('/academia/biblioteca') &&
+        !pathname.startsWith('/academia/metaverso')
+      )
     }
     if (item.active === 'profile') {
       return pathname === '/academia/mi-cuenta' || pathname.startsWith('/academia/mi-cuenta/')
+    }
+    if (item.active === 'biblioteca') {
+      return pathname === '/academia/biblioteca' || pathname.startsWith('/academia/biblioteca/')
+    }
+    if (item.active === 'metaverso') {
+      return pathname === '/academia/metaverso' || pathname.startsWith('/academia/metaverso/')
     }
     return false
   }
@@ -179,22 +187,6 @@ export function AcademyShell({ children }: { children: React.ReactNode }) {
                   ? 'border-mauve-500/30 bg-mauve-500/15 text-mauve-700 dark:text-mauve-300'
                   : 'border-transparent text-muted-foreground hover:bg-foreground/5 hover:text-foreground'
               )
-
-              if (item.external) {
-                return (
-                  <a
-                    key={item.label}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={className}
-                    onClick={closeSidebar}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                    <span className="font-medium">{item.label}</span>
-                  </a>
-                )
-              }
 
               return (
                 <Link
