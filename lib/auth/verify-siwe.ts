@@ -1,7 +1,7 @@
 import { SiweMessage } from 'siwe'
 import { getAddress, recoverMessageAddress, type Hex } from 'viem'
 import { AuthError } from './errors'
-import { assertAllowedSiweDomain } from './siwe-domain'
+import { assertAllowedSiweDomain, assertAllowedSiweUri } from './siwe-domain'
 
 export function normalizeSignature(signature: string): Hex {
   const trimmed = signature.trim()
@@ -28,6 +28,7 @@ export async function verifySiweLogin(params: {
   }
 
   assertAllowedSiweDomain(siweMessage.domain)
+  assertAllowedSiweUri(siweMessage.uri)
 
   if (!siweMessage.nonce) {
     throw new AuthError(401, 'Missing nonce in sign-in message')

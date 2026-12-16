@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireSelfOrAdmin } from '@/lib/auth/guards'
-import { getRequestOrigin, handleAuthError } from '@/lib/auth/session'
+import { handleAuthError } from '@/lib/auth/session'
+import {
+  isAllowedOrigin,
+  originFromRequestHeaders,
+} from '@/lib/auth/allowed-origins'
 import { courseRequiresPayment, normalizeCourseCurrency, resolveCheckoutCharge } from '@/lib/academy/course-pricing'
 import { hasActiveEnrollmentAccess, isMonthlyCourse, normalizeBillingInterval } from '@/lib/academy/enrollment-access'
 import { getUsdToMxnRate } from '@/lib/academy/fx'
@@ -16,27 +20,35 @@ const checkoutSchema = z.object({
   currency: z.enum(['MXN', 'USD']).optional(),
 })
 
-/** Prefer the browser origin so localhost checkout returns to localhost, not prod. */
+/**
+ * Prefer an allowlisted browser origin so Academia keeps its domain and
+ * localhost returns to localhost. Arbitrary Origin/Referer hosts are dropped.
+ */
 function checkoutReturnBase(request: NextRequest): string {
+  const candidates: string[] = []
+
   const originHeader = request.headers.get('origin')
-  if (originHeader) {
-    try {
-      return new URL(originHeader).origin
-    } catch {
-      // fall through
-    }
-  }
+  if (originHeader) candidates.push(originHeader)
 
   const referer = request.headers.get('referer')
   if (referer) {
     try {
-      return new URL(referer).origin
+      candidates.push(new URL(referer).origin)
     } catch {
-      // fall through
+      // ignore malformed referer
     }
   }
 
-  return getRequestOrigin(request) || SITE_URL.replace(/\/$/, '')
+  const requestOrigin = originFromRequestHeaders(request.headers)
+  if (requestOrigin) candidates.push(requestOrigin)
+
+  for (const candidate of candidates) {
+    if (isAllowedOrigin(candidate)) {
+      return new URL(candidate).origin
+    }
+  }
+
+  return SITE_URL.replace(/\/$/, '')
 }
 
 export async function POST(request: NextRequest) {

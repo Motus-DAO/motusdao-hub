@@ -127,10 +127,11 @@ Detalle: [spec](./celo-attribution.md).
 
 | Trabajo | Qué falta | Riesgo |
 |---------|-----------|--------|
+| **Academia M4-A1** | Verificar deployment y QA E2E del slice B (compra sin fricción); slice A pendiente | [SDD](./m4-academy-launch.md) · [runbook B](../docs/runbooks/academy-minimal-account.md) · código B en `main` |
 | **Mis usuarios — roster slice 1** | QA visual local con cuenta PSM; después validar en producción | Datos reales + métricas implementados en `cc787a9` / `f7e2496`; gate 249/249 y build verdes |
 | **Chat-data slice 6 (data key mode)** | Implementar CD6-1…CD6-5: `account` default, `wallet` avanzado, Psychat archive + bitácora; tag baseline antes del primer commit de código | [slice 6](./chat-data-slice-6-account-wallet-data-key.md) **LOCKED SDD** |
 | **Identity multi-wallet (I2–I4)** | Vercel: `migrate deploy` `20261117082000_linked_wallets`; QA vincular 2ª wallet en `/perfil` + login con ambas | [spec](./identity-waap-thirdweb-siwe-multilink.md) SHIPPED |
-| **Identity Safari (I6)** | Implementar preempt Thirdweb en iOS Safari (no abrir modal Human); copy + métricas | [spec](./identity-safari-connect-routing.md) **LOCKED**, código pending |
+| **Identity Safari (I6)** | Superado por M4-A1: WaaP es principal también en Safari, Thirdweb queda como fallback explícito | [M4](./m4-academy-launch.md) |
 | **Payment wallet (I7)** | Pagos = sesión (WaaP vs Thirdweb); saldos por wallet linkada + copy relogin | [spec](./identity-payment-wallet-session-default.md) **LOCKED**, código pending |
 | **Psychat PSM slice 1** | Validar en producción que el deploy incluye `4f04131`; actualizar el header del spec | El spec dice READY; el código ya está en `main` |
 | **Psychat PSM slice 2** | Bloquear el proxy RootRouter para rol PSM; verificar banner de error 502 | El botón de reporte ya existe, pero el proxy sigue disponible para PSM |

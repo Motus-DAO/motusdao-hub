@@ -1,4 +1,10 @@
-/** Safari iOS connect routing — specs/identity-safari-connect-routing.md */
+/**
+ * Safari iOS connect routing.
+ *
+ * M4-A1 updates identity-safari-connect-routing.md: WaaP is the primary path on
+ * Safari too (it works again), while Thirdweb remains an explicit fallback.
+ * Do not silently pre-empt WaaP based on the user agent.
+ */
 
 export function isIosSafari(): boolean {
   if (typeof navigator === 'undefined') return false
@@ -14,14 +20,11 @@ export function isIosSafari(): boolean {
 }
 
 export function shouldPreemptWaapWithThirdweb(): boolean {
-  if (process.env.NEXT_PUBLIC_WAAP_FORCE_ON_SAFARI === 'true') {
-    return false
-  }
-  return isIosSafari()
+  return false
 }
 
 export function getDefaultLoginProvider(): 'waap' | 'thirdweb' {
-  return shouldPreemptWaapWithThirdweb() ? 'thirdweb' : 'waap'
+  return 'waap'
 }
 
 export type ConnectRoute =

@@ -124,6 +124,49 @@ export function createSessionToken(payload: SessionPayload): string {
   )
 }
 
+/**
+ * Re-issue the host-only session cookie for an existing active user after a
+ * server-side link (e.g. minimal Academia account creation).
+ */
+export async function createSessionForUser(params: {
+  userId: string
+  eoaAddress: string
+  authProvider?: AuthProvider | null
+}): Promise<{
+  token: string
+  role: Role
+  isPlatformAdmin: boolean
+  authProvider: AuthProvider | null
+}> {
+  const user = await prisma.user.findFirst({
+    where: { id: params.userId, deletedAt: null },
+    select: {
+      id: true,
+      role: true,
+      isPlatformAdmin: true,
+      authProvider: true,
+    },
+  })
+
+  if (!user) {
+    throw new AuthError(409, 'La cuenta ya no está activa. Escribe a soporte.')
+  }
+
+  const authProvider = user.authProvider ?? params.authProvider ?? null
+  return {
+    token: createSessionToken({
+      sub: user.id,
+      eoa: params.eoaAddress.toLowerCase(),
+      role: user.role,
+      isPlatformAdmin: user.isPlatformAdmin === true,
+      authProvider,
+    }),
+    role: user.role,
+    isPlatformAdmin: user.isPlatformAdmin === true,
+    authProvider,
+  }
+}
+
 export function getSessionCookieOptions() {
   return {
     httpOnly: true,

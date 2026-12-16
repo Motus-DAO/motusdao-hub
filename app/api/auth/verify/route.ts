@@ -12,6 +12,7 @@ import { handleAuthError, AuthError } from '@/lib/auth/errors'
 import { verifySiweLogin } from '@/lib/auth/verify-siwe'
 import { buildAuthIdentityUpdate } from '@/lib/auth/identity'
 import { findUserForSignerAddress } from '@/lib/auth/linked-wallets'
+import { assertAllowedMutationOrigin } from '@/lib/auth/allowed-origins'
 
 const verifySchema = z.object({
   message: z.string().min(1),
@@ -22,6 +23,7 @@ const verifySchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    assertAllowedMutationOrigin(request.headers)
     const body = verifySchema.parse(await request.json())
     const { address, nonce } = await verifySiweLogin({
       message: body.message,

@@ -518,7 +518,14 @@ export function LessonPlayer({
     try {
       const activeUserId = userId || (await ensureSession())
       if (!activeUserId) {
-        setActionError('Inicia sesión para inscribirte al bloque.')
+        const currentSession = await fetchAppSession()
+        if (currentSession.authenticated && !currentSession.userId) {
+          // A verified wallet without a User completes its minimal account on
+          // the course page instead of looping on a login prompt.
+          router.push(`/academia/${course.slug}`)
+          return
+        }
+        setActionError('Inicia sesión para inscribirte al curso.')
         return
       }
 

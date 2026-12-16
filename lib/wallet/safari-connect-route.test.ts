@@ -13,8 +13,9 @@ describe('safari-connect-route', () => {
     assert.equal(resolveConnectRoute('thirdweb', false), 'thirdweb_modal_choice')
   })
 
-  it('default provider is waap when not iOS Safari', () => {
+  it('default provider is waap everywhere; Thirdweb is only an explicit fallback', () => {
     assert.equal(getDefaultLoginProvider(), 'waap')
     assert.equal(shouldPreemptWaapWithThirdweb(), false)
+    assert.equal(resolveConnectRoute('waap', true), 'waap')
   })
 })

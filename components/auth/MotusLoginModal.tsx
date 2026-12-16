@@ -3,7 +3,15 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, Loader2, Wallet, X } from 'lucide-react'
+import {
+  ChevronDown,
+  Globe,
+  Loader2,
+  Mail,
+  Smartphone,
+  Wallet,
+  X,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/lib/store'
 import { CTAButton } from '@/components/ui/CTAButton'
@@ -11,11 +19,7 @@ import { GradientText } from '@/components/ui/GradientText'
 import { useWalletContext } from '@/lib/wallet/WalletContext'
 import { useThirdwebFallback } from '@/lib/wallet/thirdweb-fallback-context'
 import { isThirdwebFallbackEnabled } from '@/lib/wallet/config'
-import {
-  getDefaultLoginProvider,
-  isIosSafari,
-  resolveConnectRoute,
-} from '@/lib/wallet/safari-connect-route'
+import { resolveConnectRoute } from '@/lib/wallet/safari-connect-route'
 import { trackCta } from '@/lib/track-cta'
 
 export type MotusLoginModalProps = {
@@ -23,10 +27,6 @@ export type MotusLoginModalProps = {
   onClose: () => void
   /** For analytics (e.g. topbar, booking). */
   location?: string
-}
-
-function providerLabel(id: 'waap' | 'thirdweb'): string {
-  return id === 'waap' ? 'Human Tech' : 'Thirdweb'
 }
 
 export function MotusLoginModal({
@@ -37,18 +37,12 @@ export function MotusLoginModal({
   const { theme } = useUIStore()
   const { login: connectDirect, ready } = useWalletContext()
   const thirdweb = useThirdwebFallback()
-  const [provider, setProvider] = useState<'waap' | 'thirdweb'>(() =>
-    getDefaultLoginProvider()
-  )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [mounted, setMounted] = useState(false)
-  const [usedAlternate, setUsedAlternate] = useState(false)
+  const [showOtherMethods, setShowOtherMethods] = useState(false)
 
-  const safari = isIosSafari()
   const thirdwebEnabled = isThirdwebFallbackEnabled() && thirdweb.enabled
-  const alternate: 'waap' | 'thirdweb' = provider === 'waap' ? 'thirdweb' : 'waap'
-  const showSafariHumanNotice = safari && provider === 'waap'
 
   useEffect(() => {
     setMounted(true)
@@ -56,8 +50,7 @@ export function MotusLoginModal({
 
   useEffect(() => {
     if (isOpen) {
-      setProvider(getDefaultLoginProvider())
-      setUsedAlternate(false)
+      setShowOtherMethods(false)
       setError(null)
       setLoading(false)
     }
@@ -136,44 +129,10 @@ export function MotusLoginModal({
             <GradientText as="span">Inicia sesión</GradientText>
           </h2>
           <p className="mt-2 text-sm text-muted-foreground max-w-sm">
-            Una cuenta MotusDAO con tu wallet. Firma un mensaje de verificación
-            (sin gas) para entrar.
+            Entra o crea tu cuenta con correo o Google. Después firmamos un
+            mensaje (sin gas) para verificar tu wallet.
           </p>
         </div>
-
-        {showSafariHumanNotice ? (
-          <div className="mb-4 space-y-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm">
-            <div className="flex gap-2 text-amber-200/95">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <p className="text-left leading-relaxed">
-                En Safari, Human a veces no termina el inicio de sesión (el
-                modal se queda bloqueado). Para iPhone recomendamos{' '}
-                <strong>Thirdweb</strong>: es la misma cuenta cuando vinculas
-                wallets en Perfil.
-              </p>
-            </div>
-            <CTAButton
-              type="button"
-              size="sm"
-              className="w-full"
-              disabled={loading || !thirdwebEnabled}
-              onClick={() => {
-                setProvider('thirdweb')
-                setUsedAlternate(true)
-                void runConnect('thirdweb', true)
-              }}
-            >
-              Usar Thirdweb (recomendado)
-            </CTAButton>
-          </div>
-        ) : null}
-
-        {safari && provider === 'thirdweb' ? (
-          <p className="mb-4 rounded-xl border border-border/60 bg-foreground/5 px-3 py-2 text-xs text-muted-foreground text-left leading-relaxed">
-            En Safari usamos Thirdweb como vía principal. Luego puedes vincular
-            Human en Perfil cuando quieras.
-          </p>
-        ) : null}
 
         {error ? <p className="mb-3 text-sm text-red-400">{error}</p> : null}
 
@@ -183,27 +142,93 @@ export function MotusLoginModal({
             size="lg"
             className="w-full gap-2"
             disabled={!ready || loading}
-            onClick={() => void runConnect(provider, usedAlternate)}
+            onClick={() => void runConnect('waap', false)}
           >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Wallet className="h-4 w-4" />
-            )}
-            {loading
-              ? 'Abriendo…'
-              : `Continuar con ${providerLabel(provider)}`}
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+            {loading ? 'Abriendo…' : 'Continuar con correo'}
           </CTAButton>
 
-          {thirdwebEnabled ? (
-            <button
-              type="button"
-              disabled={loading || !ready}
-              onClick={() => void runConnect(alternate, true)}
-              className="text-sm text-mauve-300 hover:text-mauve-200 underline underline-offset-2 disabled:opacity-40"
-            >
-              Probar con {providerLabel(alternate)}
-            </button>
+          <CTAButton
+            type="button"
+            size="lg"
+            variant="secondary"
+            className="w-full gap-2"
+            disabled={!ready || loading}
+            onClick={() => void runConnect('waap', false)}
+          >
+            <Globe className="h-4 w-4" />
+            Continuar con Google
+          </CTAButton>
+
+          <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+            Human Tech (WaaP) abre su ventana segura con correo y Google. Elige
+            el método ahí; después verificamos tu sesión.
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setShowOtherMethods((value) => !value)}
+            aria-expanded={showOtherMethods}
+            className="flex w-full items-center justify-center gap-1.5 py-1 text-sm text-mauve-300 underline-offset-2 hover:text-mauve-200 hover:underline"
+          >
+            {showOtherMethods ? 'Ocultar otros métodos' : 'Ver otros métodos'}
+            <ChevronDown
+              className={cn(
+                'h-4 w-4 transition-transform',
+                showOtherMethods && 'rotate-180'
+              )}
+              aria-hidden
+            />
+          </button>
+
+          {showOtherMethods ? (
+            <div className="space-y-2 rounded-2xl border border-border/60 bg-foreground/5 p-3">
+              <button
+                type="button"
+                disabled={!ready || loading}
+                onClick={() => void runConnect('waap', false)}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
+              >
+                <Wallet className="h-4 w-4 shrink-0 text-mauve-300" />
+                Wallet externa
+              </button>
+              <button
+                type="button"
+                disabled={!ready || loading}
+                onClick={() => void runConnect('waap', false)}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
+              >
+                <Globe className="h-4 w-4 shrink-0 text-mauve-300" />
+                Otras redes sociales
+              </button>
+              <button
+                type="button"
+                disabled={!ready || loading}
+                onClick={() => void runConnect('waap', false)}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
+              >
+                <Smartphone className="h-4 w-4 shrink-0 text-mauve-300" />
+                Teléfono
+              </button>
+
+              {thirdwebEnabled ? (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void runConnect('thirdweb', true)}
+                  className="flex w-full items-center gap-2 rounded-xl border border-border/60 px-3 py-2 text-left text-sm text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
+                >
+                  <Wallet className="h-4 w-4 shrink-0 text-mauve-300" />
+                  Acceder con Thirdweb (alternativo)
+                </button>
+              ) : null}
+
+              <p className="px-1 pt-1 text-[11px] leading-relaxed text-muted-foreground">
+                Wallets externas, teléfono y otras redes dependen de la
+                configuración de Human Tech. Thirdweb queda como respaldo si
+                Human Tech no responde.
+              </p>
+            </div>
           ) : null}
 
           <CTAButton
