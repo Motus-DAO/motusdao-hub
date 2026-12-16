@@ -6,6 +6,7 @@ import {
   isAllowedOrigin,
   originFromRequestHeaders,
   resolveAllowedOrigin,
+  resolveBrowserRequestOrigin,
 } from './allowed-origins'
 import { assertAllowedSiweUri } from './siwe-domain'
 import { AuthError } from './errors'
@@ -61,6 +62,39 @@ describe('Academia/Hub origin allowlist', () => {
       )
     )
     assert.doesNotThrow(() => assertAllowedMutationOrigin(headers({})))
+  })
+
+  it('prefers the allowed browser origin for SIWE issuance over the forwarded Host', () => {
+    assert.equal(
+      resolveBrowserRequestOrigin(
+        headers({
+          referer: 'https://academia.motusdao.org/academia/mi-cuenta',
+          'x-forwarded-host': 'app.motusdao.org',
+          'x-forwarded-proto': 'https',
+        })
+      ),
+      'https://academia.motusdao.org'
+    )
+    assert.equal(
+      resolveBrowserRequestOrigin(
+        headers({ origin: 'https://academia.motusdao.org' })
+      ),
+      'https://academia.motusdao.org'
+    )
+  })
+
+  it('does not let a query origin override a disallowed browser origin', () => {
+    assert.equal(
+      resolveBrowserRequestOrigin(
+        headers({ referer: 'https://evil.example/academia' }),
+        'https://academia.motusdao.org'
+      ),
+      null
+    )
+    assert.equal(
+      resolveBrowserRequestOrigin(headers({}), 'https://academia.motusdao.org'),
+      'https://academia.motusdao.org'
+    )
   })
 
   it('validates the SIWE URI host as well as the domain', () => {

@@ -140,6 +140,14 @@ Storage (remote allowlist already includes `**.supabase.co`). Avoid rewriting
 - Allowed SIWE hosts include `app.motusdao.org`, `academia.motusdao.org`,
   `NEXT_PUBLIC_APP_URL`/`NEXT_PUBLIC_SITE_URL` and `SIWE_ALLOWED_DOMAINS`.
   Add preview hosts explicitly to `SIWE_ALLOWED_DOMAINS` on both projects.
+- Nonce issuance prefers the validated browser `Origin`/`Referer`, so a WaaP
+  signature requested from `academia.motusdao.org` receives a SIWE message whose
+  domain and URI match Academia, not the internal Hub host. Without this, WaaP
+  rejects `personal_sign` even though the Hub allowlist accepts the signature.
+- Production does not allow `localhost` by default. To preview SIWE locally,
+  run the Hub locally on an allowed local origin (or explicitly add the preview
+  host to `SIWE_ALLOWED_DOMAINS`); merely proxying a local landing to production
+  will leave WaaP signing blocked by the domain check.
 - SIWE verification checks domain **and** URI; state-changing auth requests reject
   unknown `Origin`/`Referer`; checkout success/cancel URLs use an allowlisted
   origin and preserve the course slug.

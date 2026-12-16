@@ -70,8 +70,12 @@ export async function establishSiweSession(params: {
 
   const activeAddress = await getActiveSignerAddress(waapProvider, signal)
 
+  const nonceParams = new URLSearchParams({ address: activeAddress })
+  if (typeof window !== 'undefined') {
+    nonceParams.set('origin', window.location.origin)
+  }
   const nonceResponse = await authFetch(
-    `/api/auth/nonce?address=${encodeURIComponent(activeAddress)}`,
+    `/api/auth/nonce?${nonceParams.toString()}`,
     { signal }
   )
   if (!nonceResponse.ok) {

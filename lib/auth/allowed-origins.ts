@@ -113,6 +113,40 @@ export function originFromRequestHeaders(headers: HeaderReader): string | null {
   }
 }
 
+/** Browser-facing origin from Origin/Referer. Used for SIWE domain issuance. */
+export function originFromBrowserHeaders(headers: HeaderReader): string | null {
+  const candidate = headers.get('origin') || headers.get('referer')
+  if (!candidate) return null
+  try {
+    return new URL(candidate).origin
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Resolve the allowed browser origin for SIWE issuance without trusting
+ * forwarded host headers. If a browser Origin/Referer is present but not
+ * allowed, do not let a client-supplied query origin override it.
+ */
+export function resolveBrowserRequestOrigin(
+  headers: HeaderReader,
+  requestedOrigin?: string | null
+): string | null {
+  const browserOrigin = originFromBrowserHeaders(headers)
+  if (browserOrigin) {
+    return isAllowedOrigin(browserOrigin) ? browserOrigin : null
+  }
+
+  if (!requestedOrigin) return null
+  try {
+    const origin = new URL(requestedOrigin).origin
+    return isAllowedOrigin(origin) ? origin : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * State-changing auth requests must not come from an arbitrary origin.
  * Requests without Origin/Referer (curl, server-side) pass; the host-only

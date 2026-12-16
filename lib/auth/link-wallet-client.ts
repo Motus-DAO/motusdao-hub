@@ -27,8 +27,12 @@ async function signSiweStepUpMessage(
   provider: unknown,
   eoaAddress: string
 ): Promise<{ message: string; signature: string }> {
+  const nonceParams = new URLSearchParams({ address: eoaAddress })
+  if (typeof window !== 'undefined') {
+    nonceParams.set('origin', window.location.origin)
+  }
   const nonceResponse = await authFetch(
-    `/api/auth/nonce?address=${encodeURIComponent(eoaAddress)}`
+    `/api/auth/nonce?${nonceParams.toString()}`
   )
   if (!nonceResponse.ok) {
     const body = await nonceResponse.json().catch(() => ({}))
