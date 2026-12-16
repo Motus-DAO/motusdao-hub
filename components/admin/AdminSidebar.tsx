@@ -52,7 +52,7 @@ const navigationItems = [
     icon: Calendar,
   },
   {
-    name: 'Pagos',
+    name: 'Pagos Academia',
     href: '/admin/pagos',
     icon: DollarSign,
   },

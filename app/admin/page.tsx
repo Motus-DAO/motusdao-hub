@@ -1,8 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { GlassCard } from '@/components/ui/GlassCard'
 import { GradientText } from '@/components/ui/GradientText'
+import { CTAButton } from '@/components/ui/CTAButton'
 import { StatsCard } from '@/components/admin/StatsCard'
 import { RecentActivity } from '@/components/admin/RecentActivity'
 import { 
@@ -34,6 +36,27 @@ interface DashboardStats {
   unreadMessages: number
   usersGrowth: number
   matchesGrowth: number
+  academyPaidBuyers: number
+  academyPaidEnrollments: number
+  academyRevenue: Array<{ currency: string; amount: number }>
+}
+
+function formatAcademyRevenue(revenue: DashboardStats['academyRevenue']): string {
+  if (!revenue.length) return 'Sin cobros registrados'
+  return revenue
+    .map((entry) => {
+      try {
+        return new Intl.NumberFormat('es-MX', {
+          style: 'currency',
+          currency: entry.currency,
+          currencyDisplay: 'code',
+          maximumFractionDigits: 2,
+        }).format(entry.amount)
+      } catch {
+        return `${entry.amount.toFixed(2)} ${entry.currency}`
+      }
+    })
+    .join(' · ')
 }
 
 export default function AdminDashboard() {
@@ -80,6 +103,8 @@ export default function AdminDashboard() {
       </div>
     )
   }
+
+  const academyRevenueLabel = formatAcademyRevenue(stats.academyRevenue)
 
   return (
     <div className="space-y-6">
@@ -257,6 +282,35 @@ export default function AdminDashboard() {
           </GlassCard>
         </motion.div>
       </div>
+
+      {/* Academy payments: who bought, how many, how much */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 1.15 }}
+      >
+        <GlassCard className="p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r from-teal-500/25 to-cyan-500/25">
+                <GraduationCap className="h-5 w-5 text-teal-300" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Pagos de Academia</p>
+                <p className="text-2xl font-bold">
+                  {stats.academyPaidBuyers} personas · {stats.academyPaidEnrollments} compras
+                </p>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {academyRevenueLabel}
+                </p>
+              </div>
+            </div>
+            <Link href="/admin/pagos">
+              <CTAButton variant="secondary">Ver quién pagó</CTAButton>
+            </Link>
+          </div>
+        </GlassCard>
+      </motion.div>
 
       {/* Recent Activity */}
       <motion.div

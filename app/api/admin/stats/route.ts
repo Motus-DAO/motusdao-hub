@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { guardAdmin } from '@/lib/auth/admin-route'
+import { loadAcademyPaymentData } from '@/lib/admin/academy-payments-server'
 
 export async function GET(request: NextRequest) {
   try {
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
       unreadMessages,
       usersLastMonth,
       matchesLastMonth,
+      academyPayments,
     ] = await Promise.all([
       prisma.user.count({ where: { role: 'usuario', deletedAt: null } }),
       prisma.user.count({ where: { role: 'psm', deletedAt: null } }),
@@ -78,6 +80,7 @@ export async function GET(request: NextRequest) {
           }
         }
       }),
+      loadAcademyPaymentData(),
     ])
 
     // Calculate revenue (sum of all payments)
@@ -89,6 +92,9 @@ export async function GET(request: NextRequest) {
         return sum
       }
     }, 0)
+
+    // Academy KPI uses the same deduplicated rows as /admin/pagos.
+    const academySummary = academyPayments.summary
 
     // Calculate growth percentages
     const usersThisMonth = await prisma.user.count({
@@ -136,6 +142,9 @@ export async function GET(request: NextRequest) {
       unreadMessages,
       usersGrowth,
       matchesGrowth,
+      academyPaidBuyers: academySummary.paidBuyers,
+      academyPaidEnrollments: academySummary.paidEnrollments,
+      academyRevenue: academySummary.revenue,
     })
   } catch (error) {
     console.error('Error fetching admin stats:', error)
