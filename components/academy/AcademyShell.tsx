@@ -114,6 +114,7 @@ export function AcademyShell({ children }: { children: React.ReactNode }) {
     try {
       await logoutAppSession().catch(() => undefined)
       await logout().catch(() => undefined)
+      window.location.replace('/')
     } finally {
       setSigningOut(false)
     }

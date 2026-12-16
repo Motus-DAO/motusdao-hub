@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { Camera, LogOut, X } from 'lucide-react'
 import { CTAButton } from '@/components/ui/CTAButton'
 import { GlassCard } from '@/components/ui/GlassCard'
@@ -88,7 +87,6 @@ function AccountFrame({ children }: { children: ReactNode }) {
 }
 
 export default function AcademyAccountPage() {
-  const router = useRouter()
   const { ready, authenticated, login, logout } = useWallet()
   const { sessionState, signing, signError, signIn, isSessionReady } = useSiweSession()
   const { theme, setTheme } = useUIStore()
@@ -148,12 +146,16 @@ export default function AcademyAccountPage() {
     if (isSessionReady) void loadAccount()
   }, [isSessionReady, loadAccount])
 
+  const logoutAndGoHome = async () => {
+    await logoutAppSession().catch(() => undefined)
+    await logout().catch(() => undefined)
+    window.location.replace('/')
+  }
+
   const handleLogout = async () => {
     setSigningOut(true)
     try {
-      await logoutAppSession().catch(() => undefined)
-      await logout().catch(() => undefined)
-      router.replace('/academia')
+      await logoutAndGoHome()
     } finally {
       setSigningOut(false)
     }
@@ -307,11 +309,7 @@ export default function AcademyAccountPage() {
             <CTAButton
               type="button"
               variant="secondary"
-              onClick={() => {
-                void logoutAppSession().then(() => {
-                  void logout().then(() => router.replace('/academia'))
-                })
-              }}
+              onClick={() => void logoutAndGoHome()}
             >
               Iniciar sesión con otra cuenta
             </CTAButton>
