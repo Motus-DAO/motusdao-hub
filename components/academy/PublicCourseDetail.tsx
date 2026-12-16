@@ -1023,7 +1023,7 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
     try {
       await logoutAppSession().catch(() => undefined)
       await logout().catch(() => undefined)
-      await login()
+      await login().catch(() => undefined)
     } finally {
       setSwitchingAccount(false)
     }

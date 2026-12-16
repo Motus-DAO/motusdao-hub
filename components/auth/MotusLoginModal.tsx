@@ -87,7 +87,9 @@ export function MotusLoginModal({
       } else {
         await connectDirect()
       }
-      onClose()
+      // Authentication state closes the modal through MotusLoginModalHost.
+      // Calling onClose here can race that update and reject the login waiter
+      // as "cancelled" before the authenticated state arrives.
     } catch (err) {
       setError(
         err instanceof Error

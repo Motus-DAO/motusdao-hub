@@ -911,7 +911,7 @@ export function LessonPlayer({
 
                 {!authenticated && ready && sessionState === 'no_wallet' && access.requiresEnrollment && (
                   <p className="mt-4 text-sm text-muted-foreground">
-                    <button type="button" onClick={() => void login()} className="text-mauve-300 underline">
+                    <button type="button" onClick={() => void login().catch(() => undefined)} className="text-mauve-300 underline">
                       Inicia sesión
                     </button>{' '}
                     para inscribirte y acceder al contenido completo.

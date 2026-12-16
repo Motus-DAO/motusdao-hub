@@ -21,14 +21,22 @@ stay in the Hub. The Hub also still serves `/academia/*` directly for old links.
   old enrollments still listed under “Mis cursos”).
 - `/academia/[courseId]` — public course detail, price, curriculum, buy/login.
 - `/academia/[courseId]/leccion/[lessonSlug]` — private player/progress.
+- `/academia/mi-cuenta` — authenticated account surface: profile photo, editable
+  name, account email, appearance preferences, purchase history/receipts and
+  logout. It reuses `User`, `Profile`, session auth and existing order/payment
+  rows; it never exposes wallets, MNS, clinical data, professional onboarding or
+  Web3 settings.
 - `/academia/ia-para-psicologos` — legacy public course route (kept).
 - Legacy route-block slugs resolve through `lib/academy/route-blocks.ts` and
   remain accessible by direct link for previous buyers.
 
 Academia renders its own shell (`components/academy/AcademyShell.tsx`): brand,
-Catálogo, Mis cursos, account, login/logout, legal footer. `/academia/*` bypasses
-the Hub `AppShell` (no Hub sidebar, topbar, dashboard, Motty or Hub CTA). Hub
-sidebar no longer lists Academia; the route still exists.
+a collapsible sidebar (burger toggle) with Mis cursos, Catálogo, Biblioteca,
+Metaverso and Perfil, plus login/logout and the legal footer. Biblioteca opens the existing library map at
+`metaverso.motusdao.org/~/motusdao/biblioteca.wam`; Metaverso opens
+`metaverso.motusdao.org`. `/academia/*` bypasses the Hub `AppShell` (no Hub
+sidebar, topbar, dashboard, Motty or Hub CTA). Hub sidebar no longer lists
+Academia; the route still exists.
 
 ## Hub APIs required by the Academy surface
 
@@ -53,6 +61,10 @@ proxy `/api/*` wholesale.
 - `POST /api/academy/lessons/[lessonId]/complete`
 - `POST /api/academy/enrollments/[enrollmentId]/progress`
 - `GET|POST /api/enrollments`
+- `GET|PATCH /api/academy/account` — session-scoped account name and safe
+  purchase/receipt summary for `/academia/mi-cuenta`.
+- `POST /api/academy/account/avatar` — session-scoped avatar upload through the
+  existing `avatars` bucket and `Profile` row.
 - `GET /api/fx/usd-mxn`
 
 ### Checkout / subscriptions
