@@ -145,9 +145,10 @@ Storage (remote allowlist already includes `**.supabase.co`). Avoid rewriting
   domain and URI match Academia, not the internal Hub host. Without this, WaaP
   rejects `personal_sign` even though the Hub allowlist accepts the signature.
 - Production does not allow `localhost` by default. To preview SIWE locally,
-  run the Hub locally on an allowed local origin (or explicitly add the preview
-  host to `SIWE_ALLOWED_DOMAINS`); merely proxying a local landing to production
-  will leave WaaP signing blocked by the domain check.
+  run the Hub locally on an allowed local origin (developments allows
+  `localhost:3000` and `localhost:3001`), or explicitly add the preview host to
+  `SIWE_ALLOWED_DOMAINS`; merely proxying a local landing to production will
+  leave WaaP signing blocked by the domain check.
 - SIWE verification checks domain **and** URI; state-changing auth requests reject
   unknown `Origin`/`Referer`; checkout success/cancel URLs use an allowlisted
   origin and preserve the course slug.

@@ -8,7 +8,12 @@ import { AuthError } from './errors'
  */
 const CANONICAL_MOTUS_HOSTS = ['app.motusdao.org', 'academia.motusdao.org'] as const
 
-const LOCAL_HOSTS = ['localhost:3000', '127.0.0.1:3000'] as const
+const LOCAL_HOSTS = [
+  'localhost:3000',
+  'localhost:3001',
+  '127.0.0.1:3000',
+  '127.0.0.1:3001',
+] as const
 
 function normalizeHost(host: string): string {
   return host.trim().toLowerCase().replace(/\.$/, '')

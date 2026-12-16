@@ -64,6 +64,14 @@ describe('Academia/Hub origin allowlist', () => {
     assert.doesNotThrow(() => assertAllowedMutationOrigin(headers({})))
   })
 
+  it('allows the local Hub and landing dev ports outside production', () => {
+    if (process.env.NODE_ENV === 'production') return
+    assert.equal(isAllowedOrigin('http://localhost:3000/academia'), true)
+    assert.equal(isAllowedOrigin('http://localhost:3001/academia'), true)
+    assert.equal(isAllowedOrigin('http://127.0.0.1:3000/academia'), true)
+    assert.equal(isAllowedOrigin('http://127.0.0.1:3001/academia'), true)
+  })
+
   it('prefers the allowed browser origin for SIWE issuance over the forwarded Host', () => {
     assert.equal(
       resolveBrowserRequestOrigin(
