@@ -408,16 +408,6 @@ export function FoundingWaitlistModal({ open, onOpenChange }: Props) {
                 {mnsProgress || 'Registrando en la lista…'}
               </p>
             ) : null}
-            <CTAButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="w-full"
-              disabled={loading}
-              onClick={() => void openLoginModal('founding-waitlist')}
-            >
-              {authenticated ? 'Reconectar wallet' : 'Conectar wallet'}
-            </CTAButton>
             <FoundingMnsFields
               walletAddress={walletAddress}
               disabled={loading}

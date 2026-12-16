@@ -100,6 +100,24 @@ const WaaPContext = createContext<WaaPContextType>({
 // Celo Mainnet chain ID for switching
 const CELO_CHAIN_ID = 42220
 
+function formatWaapLoginError(error: unknown): Error {
+  const raw =
+    error instanceof Error
+      ? error.message
+      : error && typeof error === 'object' && 'message' in error
+        ? String((error as { message: unknown }).message)
+        : String(error)
+
+  if (raw.includes("reading 'open'")) {
+    return new Error(
+      'WalletConnect no está disponible en esta página. Usa email u otra red social en Human Tech, ' +
+        'o Rabby/MetaMask como extensión. En producción hace falta NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID en Vercel.'
+    )
+  }
+
+  return error instanceof Error ? error : new Error(raw)
+}
+
 // ============================================================================
 // WAAP PROVIDER COMPONENT
 // ============================================================================
@@ -173,7 +191,7 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
             ...(origin ? { logo: `${origin}/logo.svg` } : {}),
             entryTitle: 'Welcome to MotusDAO',
           },
-          walletConnectProjectId,
+          ...(walletConnectProjectId ? { walletConnectProjectId } : {}),
         })
 
         if (cancelled) {
@@ -481,7 +499,7 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
       }
     } catch (error) {
       console.error('[WAAP] ❌ Login error:', error)
-      throw error
+      throw formatWaapLoginError(error)
     } finally {
       loginInFlightRef.current = false
     }
