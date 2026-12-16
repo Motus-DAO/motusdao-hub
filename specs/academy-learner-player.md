@@ -45,7 +45,7 @@
 - **No per-lesson progress table** (slice 5).
 
 ### My courses (minimal)
-- Optional: `/academia/mis-cursos` listing enrollments for logged-in user, OR link from Academia header — keep minimal if timeboxed.
+- Implemented: `/academia/mis-cursos` lists the signed-in learner's enrollments, progress, next lesson and membership controls.
 
 ## 2. Non-goals
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { courseCoverSrc } from '@/lib/academy/course-covers'
 import { lessonPreviewExcerpt } from '@/lib/academy/lesson-preview-excerpt'
 import { LEGACY_CURSO_ONLINE_SLUGS } from '@/lib/academy/praxis-catalog'
 import { sortRouteBlockCourses } from '@/lib/academy/route-blocks'
@@ -36,6 +37,7 @@ export async function GET() {
 
     const mapped = rows.map((course) => ({
       ...course,
+      imageUrl: courseCoverSrc(course),
       modules: course.modules.map((module) => ({
         ...module,
         lessons: module.lessons.map(({ contentMDX, ...lesson }) => ({

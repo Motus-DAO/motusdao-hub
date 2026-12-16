@@ -31,7 +31,7 @@ type AcademyNavItem = {
 const ACADEMY_NAV: AcademyNavItem[] = [
   {
     label: 'Mis cursos',
-    href: '/academia#mis-cursos',
+    href: '/academia/mis-cursos',
     icon: GraduationCap,
     active: 'courses',
   },
@@ -93,15 +93,6 @@ export function AcademyShell({ children }: { children: React.ReactNode }) {
   const [signingOut, setSigningOut] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
-  const [hash, setHash] = useState('')
-
-  useEffect(() => {
-    const syncHash = () => setHash(window.location.hash)
-    syncHash()
-    window.addEventListener('hashchange', syncHash)
-    return () => window.removeEventListener('hashchange', syncHash)
-  }, [pathname])
-
   useEffect(() => {
     setSidebarOpen(false)
   }, [pathname])
@@ -119,12 +110,13 @@ export function AcademyShell({ children }: { children: React.ReactNode }) {
 
   const isActive = (item: AcademyNavItem): boolean => {
     if (item.active === 'courses') {
-      return pathname === '/academia' && hash === '#mis-cursos'
+      return pathname === '/academia/mis-cursos' || pathname.startsWith('/academia/mis-cursos/')
     }
     if (item.active === 'catalog') {
-      if (pathname === '/academia') return hash !== '#mis-cursos'
+      if (pathname === '/academia') return true
       return (
         pathname.startsWith('/academia/') &&
+        !pathname.startsWith('/academia/mis-cursos') &&
         !pathname.startsWith('/academia/mi-cuenta') &&
         !pathname.startsWith('/academia/biblioteca') &&
         !pathname.startsWith('/academia/metaverso')

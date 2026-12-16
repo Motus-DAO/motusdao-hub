@@ -17,8 +17,11 @@ stay in the Hub. The Hub also still serves `/academia/*` directly for old links.
 
 ## Hub pages (served by the Hub; safe to expose through Academia)
 
-- `/academia` — public individual-course catalog (route blocks hidden from nav,
-  old enrollments still listed under “Mis cursos”).
+- `/academia` — public individual-course catalog (route blocks hidden from the
+  sales catalog; the old `#mis-cursos` anchor redirects to the dedicated page).
+- `/academia/mis-cursos` — authenticated learner dashboard: purchased courses,
+  progress, next lesson and membership controls. It also keeps previously
+  purchased route-block courses accessible to their existing buyers.
 - `/academia/[courseId]` — public course detail, price, curriculum, buy/login.
 - `/academia/[courseId]/leccion/[lessonSlug]` — private player/progress.
 - `/academia/biblioteca` — in-app iframe of the existing metaverse library map
@@ -36,7 +39,9 @@ stay in the Hub. The Hub also still serves `/academia/*` directly for old links.
 
 Academia renders its own shell (`components/academy/AcademyShell.tsx`): brand,
 a collapsible sidebar (burger toggle) with Mis cursos, Catálogo, Biblioteca,
-Metaverso and Perfil, plus login/logout and the legal footer. Biblioteca opens the existing library map at
+Metaverso and Perfil, plus login/logout and the legal footer. Mis cursos is a
+dedicated route (`/academia/mis-cursos`) rather than an accordion inside the
+catalog; Catálogo stays a discovery-only page. Biblioteca opens the existing library map at
 `metaverso.motusdao.org/~/motusdao/biblioteca.wam`; Metaverso opens
 `metaverso.motusdao.org`. `/academia/*` bypasses the Hub `AppShell` (no Hub
 sidebar, topbar, dashboard, Motty or Hub CTA). Hub sidebar no longer lists

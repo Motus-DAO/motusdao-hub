@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { courseCoverSrc } from '@/lib/academy/course-covers'
 import { lessonPreviewExcerpt } from '@/lib/academy/lesson-preview-excerpt'
 import { isHiddenLegacyAcademySlug } from '@/lib/academy/praxis-catalog'
 import { prisma } from '@/lib/prisma'
@@ -46,6 +47,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
     const publicCourse = {
       ...course,
+      imageUrl: courseCoverSrc(course),
       modules: course.modules.map((module) => ({
         ...module,
         lessons: module.lessons.map(({ contentMDX, ...lesson }) => ({
