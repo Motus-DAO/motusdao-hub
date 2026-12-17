@@ -49,14 +49,22 @@ export function isThirdwebFallbackEnabled(): boolean {
 }
 
 /**
+ * Public WalletConnect Cloud project id for the MotusDAO client. Project ids
+ * are not secrets (they ship in the client bundle). Keep the env override for
+ * environment-specific projects, and fall back to the app project so wallet
+ * login stays available in deployments that do not set the env var.
+ */
+export const DEFAULT_WALLETCONNECT_PROJECT_ID = '3233f1c298e7c8fdc2fba0bf4d271a3b'
+
+/**
  * WalletConnect Cloud project id. Silk/WaaP docs use
  * NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID; this repo historically used
  * NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID. Accept both.
  */
-export function getWalletConnectProjectId(): string | undefined {
+export function getWalletConnectProjectId(): string {
   const projectId = (
     process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ||
     process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID
   )?.trim()
-  return projectId || undefined
+  return projectId || DEFAULT_WALLETCONNECT_PROJECT_ID
 }

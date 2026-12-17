@@ -22,6 +22,7 @@ import {
 import { useUIStore } from '@/lib/store'
 import { shouldSkipWaapVerifiedEmailShare } from '@/lib/founding/waap-email-skip'
 import { readCachedWaapUserForAddress } from '@/lib/wallet/waap-session-cache'
+import { disableWaapPasskeyLogin } from '@/lib/wallet/waap-passkey-policy'
 import {
   describeWaapError,
   formatWaapLoginError,
@@ -138,6 +139,10 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
       console.log('[WAAP] Initializing WaaP SDK...')
       console.log('[WAAP] Docs: https://docs.waap.human.tech/for-apps/start')
 
+      // Motus Hub offers email, social and wallet login; hide WaaP's built-in
+      // passkey option before its iframe is mounted.
+      disableWaapPasskeyLogin()
+
       try {
         const waapSdk = await import('@human.tech/waap-sdk/evm').catch(() => null)
 
@@ -151,13 +156,6 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
         }
 
         const walletConnectProjectId = getWalletConnectProjectId()
-
-        if (!walletConnectProjectId) {
-          console.warn(
-            '[WAAP] WalletConnect project ID is not set. External wallet login is disabled. Set NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID or NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID.'
-          )
-        }
-
         const origin =
           typeof window !== 'undefined' ? window.location.origin : undefined
         const logoDataUrl = await loadWaapLogoDataUrl()

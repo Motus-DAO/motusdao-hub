@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 import {
+  DEFAULT_WALLETCONNECT_PROJECT_ID,
   getConfiguredWalletProvider,
   getThirdwebClientId,
+  getWalletConnectProjectId,
   isThirdwebFallbackEnabled,
 } from './config'
 
@@ -12,6 +14,8 @@ const envKeys = [
   'NEXT_PUBLIC_THIRDWEB_FALLBACK_ENABLED',
   'NEXT_PUBLIC_APP_URL',
   'NEXT_PUBLIC_THIRDWEB_PASSKEY_DOMAIN',
+  'NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID',
+  'NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID',
 ] as const
 
 function snapshotEnv(): Record<(typeof envKeys)[number], string | undefined> {
@@ -60,6 +64,30 @@ describe('getThirdwebClientId', () => {
     process.env.NEXT_PUBLIC_THIRDWEB_CLIENT_ID = '  abc123  '
     try {
       assert.equal(getThirdwebClientId(), 'abc123')
+    } finally {
+      restoreEnv(snapshot)
+    }
+  })
+})
+
+describe('getWalletConnectProjectId', () => {
+  it('uses the configured project id when present', () => {
+    const snapshot = snapshotEnv()
+    process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID = '  wc_env  '
+    delete process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID
+    try {
+      assert.equal(getWalletConnectProjectId(), 'wc_env')
+    } finally {
+      restoreEnv(snapshot)
+    }
+  })
+
+  it('falls back to the public app project id when env is missing', () => {
+    const snapshot = snapshotEnv()
+    delete process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
+    delete process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID
+    try {
+      assert.equal(getWalletConnectProjectId(), DEFAULT_WALLETCONNECT_PROJECT_ID)
     } finally {
       restoreEnv(snapshot)
     }
