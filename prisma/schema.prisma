@@ -275,12 +275,12 @@ model PaymentLog {
   sessionId          String?
   enrollmentId       String?
   createdAt          DateTime           @default(now())
-  fromUser           User               @relation("payment_logs_fromUserIdTousers", fields: [fromUserId], references: [id], onDelete: Cascade)
+  fromUser           User               @relation("payment_logs_fromUserIdTousers", fields: [fromUserId], references: [id], onDelete: Restrict)
   enrollment         Enrollment?        @relation(fields: [enrollmentId], references: [id])
   order              Order?             @relation(fields: [orderId], references: [id])
   payment            Payment?           @relation(fields: [paymentId], references: [id])
   session            Session?           @relation(fields: [sessionId], references: [id])
-  toUser             User?              @relation("payment_logs_toUserIdTousers", fields: [toUserId], references: [id])
+  toUser             User?              @relation("payment_logs_toUserIdTousers", fields: [toUserId], references: [id], onDelete: Restrict)
 
   @@index([destination])
   @@index([fromUserId, createdAt])
@@ -310,7 +310,7 @@ model Order {
   updatedAt              DateTime    @updatedAt
   completedAt            DateTime?
   cancelledAt            DateTime?
-  user                   User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                   User?       @relation(fields: [userId], references: [id], onDelete: Restrict)
   items                  OrderItem[]
   payments               Payment[]
   paymentLogs            PaymentLog[]
@@ -336,7 +336,7 @@ model OrderItem {
   createdAt    DateTime      @default(now())
   course       Course?       @relation(fields: [courseId], references: [id])
   enrollment   Enrollment?   @relation(fields: [enrollmentId], references: [id])
-  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
   session      Session?      @relation(fields: [sessionId], references: [id])
 
   @@index([orderId])
@@ -362,8 +362,8 @@ model Payment {
   updatedAt          DateTime      @updatedAt
   confirmedAt        DateTime?
   failedAt           DateTime?
-  order              Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user               User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order              Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user               User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
   logs               PaymentLog[]
 
   @@index([orderId])

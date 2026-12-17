@@ -14,6 +14,7 @@
  *   --hard   Delete the user row entirely (default: soft reset — keeps user, clears profiles)
  */
 import { PrismaClient } from '@prisma/client'
+import { hasUserFinancialHistory } from '../lib/admin/user-financial-history'
 
 const prisma = new PrismaClient()
 
@@ -46,6 +47,14 @@ async function main() {
   }
 
   if (hard) {
+    if (await hasUserFinancialHistory({ id: user.id, email: user.email })) {
+      console.error(
+        'Refusing --hard: this user has financial history. Use the soft reset to keep orders, payments and payment logs.'
+      )
+      process.exitCode = 1
+      return
+    }
+
     await prisma.user.delete({ where: { id: user.id } })
     console.log(`Deleted user ${user.email} (${user.eoaAddress})`)
   } else {

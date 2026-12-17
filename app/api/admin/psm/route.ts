@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { asStringArray } from '@/lib/prisma-json'
 import { guardAdmin } from '@/lib/auth/admin-route'
+import { findGuestPurchaseEmails } from '@/lib/admin/user-financial-history'
 import { isVerificationStatus } from '@/lib/psm-verification'
 import { buildPsmAdminOperationsView } from '@/lib/intake/psm-admin-view'
 import { getPsmMarketplaceVisibility } from '@/lib/psm/marketplace-visibility'
@@ -55,6 +56,14 @@ export async function GET(request: NextRequest) {
           orderBy: {
             createdAt: 'desc'
           }
+        },
+        _count: {
+          select: {
+            orders: true,
+            payments: true,
+            paymentsSent: true,
+            paymentsReceived: true,
+          },
         }
       },
       orderBy: {
@@ -146,6 +155,11 @@ export async function GET(request: NextRequest) {
         completedSessions,
         totalSessions,
         totalRevenue,
+        hasFinancialHistory:
+          psm._count.orders > 0 ||
+          psm._count.payments > 0 ||
+          psm._count.paymentsSent > 0 ||
+          psm._count.paymentsReceived > 0,
         capacity: {
           current: activeMatches.length,
           max: psm.psm?.maxActivePatients || 10,
@@ -173,6 +187,15 @@ export async function GET(request: NextRequest) {
 
     // Apply pagination
     const paginatedPsms = psmsData.slice(skip, skip + limit)
+
+    const guestPurchaseEmails = await findGuestPurchaseEmails(
+      paginatedPsms.map(psm => psm.email)
+    )
+    for (const psm of paginatedPsms) {
+      if (guestPurchaseEmails.has(psm.email.trim().toLowerCase())) {
+        psm.hasFinancialHistory = true
+      }
+    }
 
     return NextResponse.json({
       success: true,

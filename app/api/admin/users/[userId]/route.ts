@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { guardAdmin } from '@/lib/auth/admin-route'
+import { hasUserFinancialHistory } from '@/lib/admin/user-financial-history'
 
 /**
  * DELETE /api/admin/users/[userId]?mode=soft|hard
@@ -42,6 +44,17 @@ export async function DELETE(
     }
 
     if (mode === 'hard') {
+      if (await hasUserFinancialHistory({ id: user.id, email: user.email })) {
+        return NextResponse.json(
+          {
+            error:
+              'Esta cuenta tiene historial financiero (pedidos, pagos o movimientos). Solo puede ocultarse para conservar la trazabilidad.',
+            code: 'FINANCIAL_HISTORY',
+          },
+          { status: 409 }
+        )
+      }
+
       await prisma.user.delete({ where: { id: userId } })
       return NextResponse.json({
         success: true,
@@ -62,6 +75,17 @@ export async function DELETE(
     })
 
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json(
+        {
+          error:
+            'Esta cuenta tiene historial financiero (pedidos, pagos o movimientos). Solo puede ocultarse para conservar la trazabilidad.',
+          code: 'FINANCIAL_HISTORY',
+        },
+        { status: 409 }
+      )
+    }
+
     console.error('Error deleting user:', error)
     return NextResponse.json(
       { error: 'Error interno del servidor' },

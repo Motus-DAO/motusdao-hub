@@ -30,6 +30,7 @@ interface User {
   smartWalletAddress: string | null
   privyId: string | null
   registrationCompleted: boolean
+  hasFinancialHistory?: boolean
   deletedAt: string | null
   createdAt: string
   updatedAt: string
@@ -715,6 +716,13 @@ export default function AdminUsuariosPage() {
             <p className="text-sm text-muted-foreground mb-6">
               {deleteTarget.email}
             </p>
+            {deleteTarget.hasFinancialHistory && (
+              <p className="text-sm text-amber-300 mb-6">
+                Esta cuenta tiene historial financiero (pedidos, pagos o movimientos).
+                El borrado físico está bloqueado para conservar la trazabilidad; solo
+                se puede ocultar.
+              </p>
+            )}
             <div className="flex flex-col gap-3">
               <button
                 type="button"
@@ -727,17 +735,19 @@ export default function AdminUsuariosPage() {
                   Oculta la cuenta y se puede restaurar. La wallet y el correo siguen ocupados.
                 </span>
               </button>
-              <button
-                type="button"
-                onClick={() => handleDeleteUser(deleteTarget.id, 'hard')}
-                disabled={actionLoading === deleteTarget.id}
-                className="px-4 py-3 text-left rounded-lg bg-red-500/15 border border-red-500/40 hover:bg-red-500/25 text-red-300 disabled:opacity-50"
-              >
-                <span className="block font-medium">Hard</span>
-                <span className="block text-sm text-red-200/80">
-                  Borra la fila. La wallet y el correo quedan libres para un alta nueva. No se puede deshacer.
-                </span>
-              </button>
+              {!deleteTarget.hasFinancialHistory && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteUser(deleteTarget.id, 'hard')}
+                  disabled={actionLoading === deleteTarget.id}
+                  className="px-4 py-3 text-left rounded-lg bg-red-500/15 border border-red-500/40 hover:bg-red-500/25 text-red-300 disabled:opacity-50"
+                >
+                  <span className="block font-medium">Hard</span>
+                  <span className="block text-sm text-red-200/80">
+                    Borra la fila. La wallet y el correo quedan libres para un alta nueva. No se puede deshacer.
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}

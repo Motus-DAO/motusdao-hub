@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
 import { guardAdmin } from '@/lib/auth/admin-route'
+import { findGuestPurchaseEmails } from '@/lib/admin/user-financial-history'
 
 export async function GET(request: NextRequest) {
   try {
@@ -40,6 +41,14 @@ export async function GET(request: NextRequest) {
         profile: true,
         patient: true,
         psm: true,
+        _count: {
+          select: {
+            orders: true,
+            payments: true,
+            paymentsSent: true,
+            paymentsReceived: true,
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc'
@@ -78,6 +87,10 @@ export async function GET(request: NextRequest) {
     // Apply pagination
     const paginatedUsers = users.slice(skip, skip + limit)
 
+    const guestPurchaseEmails = await findGuestPurchaseEmails(
+      paginatedUsers.map(user => user.email)
+    )
+
     // Format users data - convert dates to ISO strings for JSON serialization
     const formattedUsers = paginatedUsers.map(user => {
       try {
@@ -93,6 +106,12 @@ export async function GET(request: NextRequest) {
           isPlatformAdmin: user.isPlatformAdmin,
           registrationCompleted: user.registrationCompleted || false,
           deletedAt: user.deletedAt ? user.deletedAt.toISOString() : null,
+          hasFinancialHistory:
+            user._count.orders > 0 ||
+            user._count.payments > 0 ||
+            user._count.paymentsSent > 0 ||
+            user._count.paymentsReceived > 0 ||
+            guestPurchaseEmails.has(user.email.trim().toLowerCase()),
           createdAt: user.createdAt ? user.createdAt.toISOString() : new Date().toISOString(),
           updatedAt: user.updatedAt ? user.updatedAt.toISOString() : new Date().toISOString(),
           profile: user.profile ? {
@@ -134,6 +153,7 @@ export async function GET(request: NextRequest) {
           smartWalletAddress: null,
           privyId: null,
           registrationCompleted: false,
+          hasFinancialHistory: true,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           profile: null,

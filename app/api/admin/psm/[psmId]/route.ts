@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { guardAdmin } from '@/lib/auth/admin-route'
+import { hasUserFinancialHistory } from '@/lib/admin/user-financial-history'
 import { handleAuthError, requireAdmin } from '@/lib/auth/session'
 import { applyPsmVerificationTransition } from '@/lib/psm-verification'
 import { recordClinicalAccess } from '@/lib/clinical-audit'
@@ -117,6 +119,17 @@ export async function DELETE(
     }
 
     if (mode === 'hard') {
+      if (await hasUserFinancialHistory({ id: psm.id, email: psm.email })) {
+        return NextResponse.json(
+          {
+            error:
+              'Esta cuenta tiene historial financiero (pedidos, pagos o movimientos). Solo puede ocultarse para conservar la trazabilidad.',
+            code: 'FINANCIAL_HISTORY',
+          },
+          { status: 409 }
+        )
+      }
+
       await prisma.user.delete({ where: { id: psmId } })
       return NextResponse.json({
         success: true,
@@ -137,6 +150,17 @@ export async function DELETE(
     })
 
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json(
+        {
+          error:
+            'Esta cuenta tiene historial financiero (pedidos, pagos o movimientos). Solo puede ocultarse para conservar la trazabilidad.',
+          code: 'FINANCIAL_HISTORY',
+        },
+        { status: 409 }
+      )
+    }
+
     console.error('Error deleting PSM:', error)
     return NextResponse.json(
       { error: 'Error interno del servidor' },
