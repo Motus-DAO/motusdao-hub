@@ -10,12 +10,13 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  AutoConnect,
+  ThirdwebProvider,
   useActiveAccount,
   useActiveWallet,
   useConnectModal,
   useDisconnect,
 } from 'thirdweb/react'
-import { ThirdwebProvider } from 'thirdweb/react'
 import { EIP1193 } from 'thirdweb/wallets'
 import type { Address } from 'viem'
 import {
@@ -69,6 +70,17 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
     [clientId]
   )
   const hubChain = useMemo(() => getThirdwebChain(), [])
+  const connectWallets = useMemo(
+    () => (client ? getThirdwebConnectWallets() : []),
+    [client]
+  )
+  const appMetadata = useMemo(
+    () => ({
+      name: 'MotusDAO Hub',
+      url: typeof window !== 'undefined' ? window.location.origin : undefined,
+    }),
+    []
+  )
   const account = useActiveAccount()
   const wallet = useActiveWallet()
   const { connect } = useConnectModal()
@@ -119,15 +131,12 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
     await connect({
       client,
       chain: hubChain,
-      wallets: getThirdwebConnectWallets(),
-      appMetadata: {
-        name: 'MotusDAO Hub',
-        url: typeof window !== 'undefined' ? window.location.origin : undefined,
-      },
+      wallets: connectWallets,
+      appMetadata,
     })
     writeSessionFlag(true)
     setFlagged(true)
-  }, [client, connect, hubChain])
+  }, [client, connect, hubChain, connectWallets, appMetadata])
 
   const clearThirdwebFallback = useCallback(async () => {
     writeSessionFlag(false)
@@ -150,6 +159,14 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
 
   return (
     <ThirdwebFallbackContext.Provider value={value}>
+      {/* Reconnect the fallback wallet after a full-page return such as Stripe Checkout. */}
+      {client && flagged ? (
+        <AutoConnect
+          client={client}
+          wallets={connectWallets}
+          appMetadata={appMetadata}
+        />
+      ) : null}
       {children}
     </ThirdwebFallbackContext.Provider>
   )

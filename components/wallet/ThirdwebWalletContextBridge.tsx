@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
+  AutoConnect,
   ThirdwebProvider,
   useActiveAccount,
   useActiveWallet,
@@ -65,6 +66,17 @@ function ThirdwebWalletContextBridgeInner({
     [clientId]
   )
   const hubChain = useMemo(() => getThirdwebChain(), [])
+  const connectWallets = useMemo(
+    () => (client ? getThirdwebConnectWallets() : []),
+    [client]
+  )
+  const appMetadata = useMemo(
+    () => ({
+      name: 'MotusDAO Hub',
+      url: typeof window !== 'undefined' ? window.location.origin : undefined,
+    }),
+    []
+  )
 
   const account = useActiveAccount()
   const wallet = useActiveWallet()
@@ -86,13 +98,10 @@ function ThirdwebWalletContextBridgeInner({
     await connect({
       client,
       chain: hubChain,
-      wallets: getThirdwebConnectWallets(),
-      appMetadata: {
-        name: 'MotusDAO Hub',
-        url: typeof window !== 'undefined' ? window.location.origin : undefined,
-      },
+      wallets: connectWallets,
+      appMetadata,
     })
-  }, [client, connect, hubChain, setupError])
+  }, [client, connect, hubChain, connectWallets, appMetadata, setupError])
 
   const logout = useCallback(async () => {
     if (wallet) {
@@ -125,31 +134,36 @@ function ThirdwebWalletContextBridgeInner({
   const ready = Boolean(clientId) && !isConnecting
 
   return (
-    <WalletContextProvider
-      value={{
-        configuredProvider: 'thirdweb',
-        ready,
-        authenticated,
-        user: mapThirdwebUser(account),
-        login,
-        logout,
-        requestSharedEmail: async () => null,
-        wallets: mappedWallets,
-        provider,
-        isProviderReady,
-        emailLogin: {
-          sendCode: async () => {
-            await login()
+    <>
+      {client ? (
+        <AutoConnect client={client} wallets={connectWallets} appMetadata={appMetadata} />
+      ) : null}
+      <WalletContextProvider
+        value={{
+          configuredProvider: 'thirdweb',
+          ready,
+          authenticated,
+          user: mapThirdwebUser(account),
+          login,
+          logout,
+          requestSharedEmail: async () => null,
+          wallets: mappedWallets,
+          provider,
+          isProviderReady,
+          emailLogin: {
+            sendCode: async () => {
+              await login()
+            },
+            loginWithCode: async () => {
+              throw new Error('Thirdweb uses embedded login; enter the code in the connect modal')
+            },
           },
-          loginWithCode: async () => {
-            throw new Error('Thirdweb uses embedded login; enter the code in the connect modal')
-          },
-        },
-        setupError,
-      }}
-    >
-      {children}
-    </WalletContextProvider>
+          setupError,
+        }}
+      >
+        {children}
+      </WalletContextProvider>
+    </>
   )
 }
 
