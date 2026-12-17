@@ -42,6 +42,7 @@ export function AccountSetupForm({
   const [email, setEmail] = useState(walletEmail)
   const [code, setCode] = useState('')
   const [linkEmail, setLinkEmail] = useState<string | null>(null)
+  const [providerEmailVerified, setProviderEmailVerified] = useState(false)
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [acceptPrivacy, setAcceptPrivacy] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -71,6 +72,7 @@ export function AccountSetupForm({
 
         if (body.providerEmailVerified && body.providerEmail) {
           setEmail(body.providerEmail)
+          setProviderEmailVerified(true)
           if (body.existingAccount) {
             setLinkEmail(body.providerEmail)
             setStage('link-required')
@@ -79,6 +81,7 @@ export function AccountSetupForm({
           }
           return
         }
+        setProviderEmailVerified(false)
         setStage('email')
       } catch {
         if (active) setStage('email')
@@ -294,6 +297,33 @@ export function AccountSetupForm({
     }
   }
 
+  const linkWithVerifiedProvider = async () => {
+    setError(null)
+    setNotice(null)
+    const target = (linkEmail ?? email).trim()
+    setLoading(true)
+    try {
+      const response = await authFetch('/api/auth/academy-account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'link', email: target }),
+      })
+      const body = (await response.json().catch(() => ({}))) as { error?: string; code?: string }
+      if (!response.ok) {
+        throw new Error(body.error || 'No se pudo vincular la cuenta. Intenta de nuevo.')
+      }
+      await onAccountReady()
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'No se pudo vincular la cuenta. Intenta de nuevo.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const verifyLinkCode = async () => {
     setError(null)
     setNotice(null)
@@ -329,6 +359,7 @@ export function AccountSetupForm({
     setEmail('')
     setCode('')
     setLinkEmail(null)
+    setProviderEmailVerified(false)
     setError(null)
     setNotice(null)
   }
@@ -500,16 +531,36 @@ export function AccountSetupForm({
             <p className="mt-1 break-all text-xs leading-relaxed text-muted-foreground">
               {linkEmail ?? email}
             </p>
+            {providerEmailVerified ? (
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                Ya verificamos este correo con tu proveedor. Vincula esta wallet nueva y
+                continúa sin pedir otro código.
+              </p>
+            ) : null}
           </div>
           <CTAButton
             type="button"
             className="w-full"
             disabled={loading}
-            onClick={() => void requestLinkCode()}
+            onClick={() =>
+              void (providerEmailVerified ? linkWithVerifiedProvider() : requestLinkCode())
+            }
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Vincular a la cuenta existente
+            {providerEmailVerified
+              ? 'Vincular y continuar'
+              : 'Vincular a la cuenta existente'}
           </CTAButton>
+          {providerEmailVerified ? (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void requestLinkCode()}
+              className="w-full text-xs text-mauve-700 underline-offset-2 hover:underline disabled:opacity-40 dark:text-mauve-300"
+            >
+              Prefiero recibir un código por correo
+            </button>
+          ) : null}
           {useAnotherEmailButton}
         </div>
       ) : null}

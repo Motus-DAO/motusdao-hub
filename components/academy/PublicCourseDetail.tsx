@@ -271,12 +271,12 @@ function EnrollmentCTA({
             </p>
           )}
           <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
-            Compra sin crear cuenta. Stripe te pedirá el correo, el pago y la aceptación de
-            términos; después activas tu acceso desde el correo.
+            Inicia sesión con Google, correo o passkey y paga con Stripe. El curso queda en
+            tu cuenta al instante.
           </p>
         </div>
       )}
-      {sessionIssue === 'missing' && !usesStripeCheckout ? (
+      {sessionIssue === 'missing' ? (
         <div className="space-y-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-left">
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
@@ -310,11 +310,11 @@ function EnrollmentCTA({
             </a>
           </div>
         </div>
-      ) : sessionState === 'no_wallet' && !usesStripeCheckout ? (
+      ) : sessionState === 'no_wallet' ? (
         <CTAButton size="lg" className="w-full" onClick={onLogin}>
-          Iniciar sesión para inscribirse
+          Iniciar sesión para {usesStripeCheckout ? 'comprar' : 'inscribirse'}
         </CTAButton>
-      ) : sessionState === 'needs_signature' && !usesStripeCheckout ? (
+      ) : sessionState === 'needs_signature' ? (
         <CTAButton size="lg" className="w-full gap-2" onClick={onSignIn} disabled={signing}>
           {signing && <Loader2 className="h-4 w-4 animate-spin" />}
           Firmar para {usesStripeCheckout ? 'comprar' : 'inscribirse'}
@@ -354,7 +354,7 @@ function EnrollmentCTA({
       )}
       {usesStripeCheckout ? (
         <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">
-          ¿Ya compraste sin cuenta?{' '}
+          ¿Compraste antes como invitado?{' '}
           <Link href="/academia/activar" className="underline underline-offset-2">
             Recupera tu compra
           </Link>
@@ -442,8 +442,8 @@ function CourseDetailView({
             </Link>
           </motion.div>
 
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] lg:gap-8">
-            <aside className="order-first lg:order-none lg:col-start-2 lg:row-start-1">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] lg:gap-8">
+            <aside className="min-w-0 order-first lg:order-none lg:col-start-2 lg:row-start-1">
               <GlassCard className="p-4 sm:p-6 lg:sticky lg:top-24">
                 <div className="mb-4 flex items-center gap-3 sm:mb-5">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mauve-500/20 sm:h-11 sm:w-11">
@@ -488,7 +488,7 @@ function CourseDetailView({
               </GlassCard>
             </aside>
 
-            <div className="order-last space-y-6 sm:space-y-8 lg:order-none">
+            <div className="min-w-0 order-last space-y-6 sm:space-y-8 lg:order-none">
               <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
                 <GlassCard className="overflow-hidden">
                   <div
@@ -653,7 +653,6 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
   const [paymentConfirming, setPaymentConfirming] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [sessionIssue, setSessionIssue] = useState<'missing' | null>(null)
-  const [pendingPurchase, setPendingPurchase] = useState(false)
   const [stripeEnabled, setStripeEnabled] = useState(false)
   const [checkoutSuccess, setCheckoutSuccess] = useState(false)
   const [redirectingToCourse, setRedirectingToCourse] = useState(false)
@@ -910,54 +909,14 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
     setActionError(null)
     setSessionIssue(null)
 
-    // Guest Checkout: paid courses go straight to Stripe. No wallet, SIWE,
-    // OTP or account creation is required before payment. A signed-in buyer
-    // keeps using their existing userId so identity is preserved.
-    if (courseRequiresPayment(course) && stripeEnabled) {
-      setEnrolling(true)
-      try {
-        const session = await fetchAppSession().catch(() => null)
-        const userId =
-          session?.authenticated && session.userId ? session.userId : null
-        const response = await authFetch('/api/stripe/checkout-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...(userId ? { userId } : {}),
-            courseId: course.id,
-            currency: payCurrency,
-          }),
-        })
+    const paidCheckout = courseRequiresPayment(course) && stripeEnabled
 
-        if (!response.ok) {
-          const body = (await response.json().catch(() => ({}))) as { error?: string }
-          throw new Error(body.error || 'No se pudo iniciar el pago')
-        }
-
-        const body = (await response.json()) as { url?: string }
-        if (!body.url) {
-          throw new Error('No se recibió la URL de pago')
-        }
-
-        window.location.href = body.url
-      } catch (enrollError) {
-        setActionError(
-          enrollError instanceof Error ? enrollError.message : 'No se pudo iniciar el pago'
-        )
-      } finally {
-        setEnrolling(false)
-      }
-      return
-    }
-
+    // Buy as the signed-in account. The shared login modal now resolves only
+    // after SIWE (and account setup when needed), so we can continue here.
     if (!authenticated) {
-      // Free/QA enrollment still needs a Hub account. Continue automatically
-      // once the provider modal finishes.
-      setPendingPurchase(true)
       try {
         await login()
       } catch (loginError) {
-        setPendingPurchase(false)
         const cancelled =
           loginError instanceof Error && /cancel/i.test(loginError.message)
         if (!cancelled) {
@@ -967,8 +926,8 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
               : 'No se pudo iniciar sesión'
           )
         }
+        return
       }
-      return
     }
 
     setEnrolling(true)
@@ -996,6 +955,31 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
         return
       }
 
+      if (paidCheckout) {
+        const response = await authFetch('/api/stripe/checkout-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId,
+            courseId: course.id,
+            currency: payCurrency,
+          }),
+        })
+
+        if (!response.ok) {
+          const body = (await response.json().catch(() => ({}))) as { error?: string }
+          throw new Error(body.error || 'No se pudo iniciar el pago')
+        }
+
+        const body = (await response.json()) as { url?: string }
+        if (!body.url) {
+          throw new Error('No se recibió la URL de pago')
+        }
+
+        window.location.href = body.url
+        return
+      }
+
       const response = await authFetch('/api/enrollments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1016,12 +1000,6 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
       setEnrolling(false)
     }
   }, [course, authenticated, login, signIn, ensureAccount, stripeEnabled, payCurrency])
-
-  useEffect(() => {
-    if (!pendingPurchase || !authenticated || !ready) return
-    setPendingPurchase(false)
-    void handleEnroll()
-  }, [pendingPurchase, authenticated, ready, handleEnroll])
 
   if (loading && !course) {
     return (

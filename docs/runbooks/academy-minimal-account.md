@@ -34,9 +34,9 @@ extended into one Hub-wide authentication setup flow.
 - The WaaP cache is restored only when its wallet address matches the current
   wallet; a previous wallet's email is cleared.
 - If the verified provider email belongs to an existing Hub account, the setup
-  dialog offers a secure link. Linking always requires SIWE for the new wallet
-  plus a fresh OTP sent to the existing account's email. No user is linked or
-  merged automatically by email.
+  dialog offers a secure link. When the server-verified provider email matches
+  the account, the user links the new wallet without another OTP. A WaaP email
+  still requires the fresh-code flow because WaaP has no server attestation.
 
 ### Passkeys
 

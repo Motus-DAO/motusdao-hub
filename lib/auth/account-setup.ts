@@ -445,10 +445,27 @@ export async function verifyAccountLinkEmailCode(params: {
   })
 }
 
+export function accountLinkNeedsEmailCode(params: {
+  email: string
+  providerVerifiedEmail?: string | null
+}): boolean {
+  const email = normalizeAccountEmail(params.email)
+  const providerEmail = params.providerVerifiedEmail
+    ? normalizeAccountEmail(params.providerVerifiedEmail)
+    : null
+  return providerEmail !== email
+}
+
 export async function linkWalletToExistingAccount(params: {
   address: string
   email: string
-  code: string
+  code?: string
+  /**
+   * Server-verified provider email evidence. When it matches the target
+   * account email, the provider has already proven mailbox ownership and no
+   * second OTP is required. Never pass client input here.
+   */
+  providerVerifiedEmail?: string | null
 }): Promise<AccountLinkResult> {
   const email = normalizeAccountEmail(params.email)
   if (!isValidAccountEmail(email)) {
@@ -483,7 +500,25 @@ export async function linkWalletToExistingAccount(params: {
     })
   }
 
-  await verifyAccountLinkEmailCode({ address, email, code: params.code })
+  const providerEmail = params.providerVerifiedEmail
+    ? normalizeAccountEmail(params.providerVerifiedEmail)
+    : null
+  if (
+    accountLinkNeedsEmailCode({
+      email,
+      providerVerifiedEmail: providerEmail,
+    })
+  ) {
+    const code = params.code?.trim()
+    if (!code) {
+      throw new AuthError(
+        400,
+        'Confirma tu correo con un código.',
+        'EMAIL_CODE_REQUIRED'
+      )
+    }
+    await verifyAccountLinkEmailCode({ address, email, code })
+  }
 
   // Preserve the target account's existing primary identity. Only backfill a
   // legacy primary link when the account has no LinkedWallet rows at all.

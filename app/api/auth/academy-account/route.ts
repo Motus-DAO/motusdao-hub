@@ -86,14 +86,18 @@ export async function POST(request: NextRequest) {
           'ACCOUNT_ALREADY_LINKED'
         )
       }
-      if (!body.code?.trim()) {
-        throw new AuthError(400, 'Escribe el código de verificación.', 'EMAIL_CODE_REQUIRED')
-      }
+      const evidence = body.code?.trim()
+        ? null
+        : await resolveVerifiedProviderEmail({
+            authProvider: session.authProvider,
+            eoaAddress: session.eoaAddress,
+          })
 
       const linked = await linkWalletToExistingAccount({
         address: session.eoaAddress,
         email: body.email,
         code: body.code,
+        providerVerifiedEmail: evidence?.email ?? null,
       })
       const refreshed = await createSessionForUser({
         userId: linked.userId,

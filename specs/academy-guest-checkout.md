@@ -1,6 +1,8 @@
 # Academia · Guest Checkout (compra antes de autenticar)
 
-**Status:** Producción (2026-12-17) — migración versionada aplicada; QA manual con cupón TEST pendiente
+> **Actualización 2026-12-17:** las compras nuevas requieren login (Thirdweb: Google, correo o passkey) + SIWE antes de Stripe. El checkout de invitado y el claim se conservan para pedidos existentes y recuperación. El login con correo verificado por Thirdweb enlaza cuentas existentes sin un OTP adicional del Hub.
+
+**Status:** Producción (2026-12-17) — migración versionada aplicada; QA manual con cupón TEST pendiente (flujo de invitado heredado)
 **Surface:** Academia MotusDAO (`app.motusdao.org/academia`, `academia.motusdao.org/academia`)
 **Anchors:** `app/api/stripe/checkout-session/route.ts`, `lib/academy/stripe-session.ts`, `lib/academy/stripe-fulfillment.ts`, `lib/academy/guest-checkout.ts`, `app/api/academy/guest-purchases/**`, `app/academia/activar/page.tsx`, `components/academy/PublicCourseDetail.tsx`, `components/academy/LessonPlayer.tsx`, `prisma/schema.prisma`
 

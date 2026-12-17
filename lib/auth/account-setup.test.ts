@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import {
   accountEmailChallengeKey,
   accountLinkEmailChallengeKey,
+  accountLinkNeedsEmailCode,
   createMinimalAccount,
   decideMinimalAccount,
 } from './account-setup'
@@ -87,6 +88,24 @@ describe('shared minimal account setup', () => {
       accountEmailChallengeKey(WALLET, 'Member@Example.COM'),
       `academy-email:${WALLET}:member@example.com`
     )
+  })
+
+  it('skips the link code only when the server-verified provider email matches', () => {
+    assert.equal(
+      accountLinkNeedsEmailCode({
+        email: 'Member@Example.com',
+        providerVerifiedEmail: 'member@example.com',
+      }),
+      false
+    )
+    assert.equal(
+      accountLinkNeedsEmailCode({
+        email: 'member@example.com',
+        providerVerifiedEmail: 'other@example.com',
+      }),
+      true
+    )
+    assert.equal(accountLinkNeedsEmailCode({ email: 'member@example.com' }), true)
   })
 
   it('keeps account-creation and account-link codes in separate namespaces', () => {

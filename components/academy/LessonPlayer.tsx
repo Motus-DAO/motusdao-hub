@@ -138,8 +138,8 @@ function LockedLessonPanel({
       </div>
       {usesStripeCheckout && (
         <p className="mt-4 text-xs text-muted-foreground">
-          Pago seguro con Stripe · moneda: {payCurrency}. Compra sin crear cuenta; activa tu
-          acceso desde el correo.
+          Pago seguro con Stripe · moneda: {payCurrency}. Inicia sesión con Google, correo
+          o passkey; el curso queda en tu cuenta.
         </p>
       )}
     </GlassCard>
@@ -496,7 +496,6 @@ export function LessonPlayer({
     if (!ready) return null
     if (!authenticated) {
       await login()
-      return null
     }
 
     let session = await fetchAppSession()
@@ -523,17 +522,18 @@ export function LessonPlayer({
     setActionError(null)
 
     try {
-      // Guest Checkout: paid courses go straight to Stripe without requiring
-      // an account. Signed-in buyers still attach the order to their userId.
+      const activeUserId = userId || (await ensureSession())
+      if (!activeUserId) {
+        setActionError('Inicia sesión para inscribirte al curso.')
+        return
+      }
+
       if (courseRequiresPayment(course) && stripeEnabled) {
-        const session = await fetchAppSession().catch(() => null)
-        const sessionUserId =
-          session?.authenticated && session.userId ? session.userId : null
         const response = await authFetch('/api/stripe/checkout-session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            ...(sessionUserId ? { userId: sessionUserId } : {}),
+            userId: activeUserId,
             courseId: course.id,
             currency: payCurrency,
           }),
@@ -550,12 +550,6 @@ export function LessonPlayer({
         }
 
         window.location.href = body.url
-        return
-      }
-
-      const activeUserId = userId || (await ensureSession())
-      if (!activeUserId) {
-        setActionError('Inicia sesión para inscribirte al curso.')
         return
       }
 
