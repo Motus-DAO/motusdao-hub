@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { createPortal } from 'react-dom'
-import { Globe, Loader2, Wallet, X } from 'lucide-react'
+import { Fingerprint, Globe, Loader2, Wallet, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/lib/store'
 import { CTAButton } from '@/components/ui/CTAButton'
@@ -206,6 +206,29 @@ export function MotusLoginModal({
     }
   }
 
+  const runPasskeySignIn = async () => {
+    setLoading(true)
+    setError(null)
+    trackCta('Inicia sesión', {
+      location,
+      connect_route: 'passkey_signin',
+      provider: 'thirdweb',
+    })
+
+    try {
+      await passkey.signIn()
+      setPendingAuth('thirdweb')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo iniciar sesión con passkey. Entra con Google o correo.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const content = (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
@@ -259,9 +282,20 @@ export function MotusLoginModal({
           </CTAButton>
 
           {primaryProvider === 'thirdweb' ? (
-            <p className="text-center text-xs text-muted-foreground">
-              Con Google, correo{passkey.available ? ' o passkey' : ''}.
-            </p>
+            <>
+              <p className="text-center text-xs text-muted-foreground">
+                Con Google, correo{passkey.available ? ' o passkey' : ''}.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void runPasskeySignIn()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-border/60 bg-foreground/[0.03] px-3 py-2 text-sm font-medium text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
+              >
+                <Fingerprint className="h-4 w-4" aria-hidden />
+                Ya tengo passkey
+              </button>
+            </>
           ) : null}
 
           {loginProviders.length > 1 ? (

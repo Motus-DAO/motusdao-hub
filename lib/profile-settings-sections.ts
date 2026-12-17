@@ -2,6 +2,7 @@ export type ProfileSectionId =
   | 'perfil-cuenta'
   | 'perfil-personal'
   | 'perfil-wallets'
+  | 'perfil-passkeys'
   | 'perfil-motus'
   | 'perfil-saldos'
   | 'perfil-spei'
@@ -37,6 +38,12 @@ export const PROFILE_SETTINGS_SECTIONS: ProfileSectionDef[] = [
     label: 'Wallets vinculadas',
     description:
       'Direcciones con las que puedes iniciar sesión en la misma cuenta (Human, Thirdweb, etc.).',
+  },
+  {
+    id: 'perfil-passkeys',
+    label: 'Passkeys',
+    description:
+      'Face ID o Touch ID para entrar más rápido. Google o correo siguen como acceso y recuperación.',
   },
   {
     id: 'perfil-motus',

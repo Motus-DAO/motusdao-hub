@@ -53,10 +53,15 @@ credentials and register new ones. Once the product is public, treat any future
 change to this variable as a planned migration.
 
 Passkey activation is offered after the first Thirdweb in-app login via
-`linkProfile({ strategy: "passkey", type: "sign-up" })`. The login modal only
-offers passkey when `hasStoredPasskey` finds a credential on that device; Google
-or email remains the primary/recovery path. A passkey is never the only
-authentication method for an account created by this flow.
+`linkProfile({ strategy: "passkey", type: "sign-up" })`. The Thirdweb connect
+modal only includes passkey when `hasStoredPasskey` finds a credential on that
+device. The login modal also has a separate **“Ya tengo passkey”** button that
+only calls `type: "sign-in"`; it works with platform-synced passkeys (iCloud
+Keychain / Google Password Manager) even when Thirdweb has no local credential
+ID, and it never creates a wallet. Perfil → Passkeys lists linked passkeys,
+adds one on the current device, and removes one while keeping at least one
+other auth method. Google or email remains the primary/recovery path; a passkey
+is never the only authentication method for an account created by this flow.
 
 ## API contract
 

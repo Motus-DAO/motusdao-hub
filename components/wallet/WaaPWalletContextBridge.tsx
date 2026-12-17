@@ -33,8 +33,11 @@ export function WaaPWalletContextBridge({ children }: WaaPWalletContextBridgePro
         },
         passkey: {
           available: false,
+          isInApp: false,
           canCreate: false,
+          signIn: async () => {},
           create: async () => {},
+          refresh: async () => {},
         },
       }}
     >

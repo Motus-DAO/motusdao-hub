@@ -15,6 +15,7 @@ describe('profile-settings-sections', () => {
 
   it('isProfileSectionId', () => {
     assert.equal(isProfileSectionId('perfil-wallets'), true)
+    assert.equal(isProfileSectionId('perfil-passkeys'), true)
     assert.equal(isProfileSectionId('nope'), false)
   })
 })

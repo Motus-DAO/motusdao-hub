@@ -7,14 +7,15 @@ import {
   useActiveAccount,
   useActiveWallet,
   useActiveWalletChain,
+  useConnect,
   useConnectModal,
   useDisconnect,
 } from 'thirdweb/react'
-import { EIP1193, getProfiles, linkProfile } from 'thirdweb/wallets'
+import { EIP1193, getProfiles, inAppWallet, linkProfile } from 'thirdweb/wallets'
 import { hasStoredPasskey } from 'thirdweb/wallets/in-app'
 import type { Address } from 'viem'
 import { WalletContextProvider } from '@/lib/wallet/WalletContext'
-import { getThirdwebClientId } from '@/lib/wallet/config'
+import { getThirdwebClientId, getThirdwebPasskeyDomain } from '@/lib/wallet/config'
 import {
   createHubThirdwebClient,
   getThirdwebChain,
@@ -73,8 +74,10 @@ function ThirdwebWalletContextBridgeInner({
 
   const account = useActiveAccount()
   const wallet = useActiveWallet()
+  const authenticated = Boolean(account?.address)
   const chain = useActiveWalletChain()
   const { connect, isConnecting } = useConnectModal()
+  const { connect: connectProgrammatic } = useConnect()
   const { disconnect } = useDisconnect()
   const [provider, setProvider] = useState<unknown | null>(null)
   const [isProviderReady, setIsProviderReady] = useState(false)
@@ -160,6 +163,52 @@ function ThirdwebWalletContextBridgeInner({
     setLinkedPasskey(true)
   }, [client, isInAppWallet, setupError])
 
+  const signInWithPasskey = useCallback(async () => {
+    if (!client) {
+      throw new Error(setupError ?? 'Thirdweb client is not configured')
+    }
+    const passkeyWallet = inAppWallet({
+      executionMode: { mode: 'EOA' },
+      auth: {
+        options: ['passkey'],
+        passkeyDomain: getThirdwebPasskeyDomain(),
+      },
+    })
+    const connected = await connectProgrammatic(async () => {
+      await passkeyWallet.connect({
+        client,
+        chain: hubChain,
+        strategy: 'passkey',
+        type: 'sign-in',
+      })
+      return passkeyWallet
+    })
+    if (!connected) {
+      throw new Error(
+        'No se pudo iniciar sesión con passkey. Revisa que exista en este dispositivo o entra con Google o correo.'
+      )
+    }
+    setStoredPasskey(true)
+  }, [client, connectProgrammatic, hubChain, setupError])
+
+  const refreshPasskey = useCallback(async () => {
+    if (!client) {
+      setStoredPasskey(false)
+      setLinkedPasskey(false)
+      return
+    }
+    const hasStored = await hasStoredPasskey(client).catch(() => false)
+    setStoredPasskey(hasStored)
+    if (authenticated && isInAppWallet) {
+      const profiles = await getProfiles({ client }).catch(() => null)
+      setLinkedPasskey(
+        Boolean(profiles?.some((profile) => profile.type === 'passkey'))
+      )
+    } else {
+      setLinkedPasskey(false)
+    }
+  }, [authenticated, client, isInAppWallet])
+
   const logout = useCallback(async () => {
     if (wallet) {
       await disconnect(wallet)
@@ -187,16 +236,26 @@ function ThirdwebWalletContextBridgeInner({
     }
   }, [account?.address, chain, client, hubChain, wallet])
 
-  const authenticated = Boolean(account?.address)
   const ready = Boolean(clientId) && !isConnecting
   const passkey = useMemo<WalletPasskeyState>(
     () => ({
       available: storedPasskey,
+      isInApp: isInAppWallet,
       canCreate:
         authenticated && isInAppWallet && !storedPasskey && !linkedPasskey,
+      signIn: signInWithPasskey,
       create: createPasskey,
+      refresh: refreshPasskey,
     }),
-    [authenticated, createPasskey, isInAppWallet, linkedPasskey, storedPasskey]
+    [
+      authenticated,
+      createPasskey,
+      isInAppWallet,
+      linkedPasskey,
+      refreshPasskey,
+      signInWithPasskey,
+      storedPasskey,
+    ]
   )
 
   return (

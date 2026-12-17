@@ -50,6 +50,7 @@ import { ProfileLanguagesSelector } from '@/components/profile/ProfileLanguagesS
 import Link from 'next/link'
 import { PatientSharedSummariesPanel } from '@/components/clinical-summary/PatientSharedSummariesPanel'
 import { LinkedWalletsPanel } from '@/components/profile/LinkedWalletsPanel'
+import { PasskeyManagerPanel } from '@/components/profile/PasskeyManagerPanel'
 import { DataKeyPrivacySection } from '@/components/profile/DataKeyPrivacySection'
 import { WalletBalancesCard } from '@/components/profile/WalletBalancesCard'
 import { MotusNamesPanel } from '@/components/profile/MotusNamesPanel'
@@ -1047,6 +1048,8 @@ export default function PerfilPage() {
                   ) : null}
                 </div>
               )}
+
+              {activeProfileSection === 'perfil-passkeys' && <PasskeyManagerPanel />}
 
               {activeProfileSection === 'perfil-motus' && (
                 <MotusNamesPanel

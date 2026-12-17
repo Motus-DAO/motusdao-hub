@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Camera, LogOut, Wallet, X } from 'lucide-react'
 import { CTAButton } from '@/components/ui/CTAButton'
 import { GlassCard } from '@/components/ui/GlassCard'
+import { PasskeyManagerPanel } from '@/components/profile/PasskeyManagerPanel'
 import { GradientText } from '@/components/ui/GradientText'
 import { MatrixColorSelector } from '@/components/profile/MatrixColorSelector'
 import { authFetch, logoutAppSession } from '@/lib/auth/client'
@@ -570,6 +571,8 @@ export default function AcademyAccountPage() {
             </div>
           </div>
         </GlassCard>
+
+        <PasskeyManagerPanel />
 
         <GlassCard className="p-6 sm:p-8">
           <h2 className="font-heading text-xl font-semibold text-foreground">Apariencia</h2>

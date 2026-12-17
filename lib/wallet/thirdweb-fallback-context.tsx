@@ -14,10 +14,11 @@ import {
   ThirdwebProvider,
   useActiveAccount,
   useActiveWallet,
+  useConnect,
   useConnectModal,
   useDisconnect,
 } from 'thirdweb/react'
-import { EIP1193, getProfiles, linkProfile } from 'thirdweb/wallets'
+import { EIP1193, getProfiles, inAppWallet, linkProfile } from 'thirdweb/wallets'
 import { hasStoredPasskey } from 'thirdweb/wallets/in-app'
 import type { Address } from 'viem'
 import {
@@ -26,7 +27,11 @@ import {
   getThirdwebConnectWallets,
   isThirdwebInAppWalletId,
 } from '@/lib/wallet/providers/thirdweb'
-import { getThirdwebClientId, isThirdwebFallbackEnabled } from '@/lib/wallet/config'
+import {
+  getThirdwebClientId,
+  getThirdwebPasskeyDomain,
+  isThirdwebFallbackEnabled,
+} from '@/lib/wallet/config'
 import type { WalletPasskeyState } from '@/lib/wallet/types'
 
 const SESSION_FLAG = 'motus_wallet_connect_thirdweb_fallback'
@@ -50,8 +55,11 @@ const disabledValue: ThirdwebFallbackContextValue = {
   clearThirdwebFallback: async () => {},
   passkey: {
     available: false,
+    isInApp: false,
     canCreate: false,
+    signIn: async () => {},
     create: async () => {},
+    refresh: async () => {},
   },
 }
 
@@ -89,6 +97,7 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
   const account = useActiveAccount()
   const wallet = useActiveWallet()
   const { connect } = useConnectModal()
+  const { connect: connectProgrammatic } = useConnect()
   const { disconnect } = useDisconnect()
   const [provider, setProvider] = useState<unknown | null>(null)
   const [flagged, setFlagged] = useState(false)
@@ -210,6 +219,54 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
     setLinkedPasskey(true)
   }, [client, isInAppWallet])
 
+  const signInWithPasskey = useCallback(async () => {
+    if (!client) {
+      throw new Error('Thirdweb no está configurado (falta NEXT_PUBLIC_THIRDWEB_CLIENT_ID)')
+    }
+    const passkeyWallet = inAppWallet({
+      executionMode: { mode: 'EOA' },
+      auth: {
+        options: ['passkey'],
+        passkeyDomain: getThirdwebPasskeyDomain(),
+      },
+    })
+    const connected = await connectProgrammatic(async () => {
+      await passkeyWallet.connect({
+        client,
+        chain: hubChain,
+        strategy: 'passkey',
+        type: 'sign-in',
+      })
+      return passkeyWallet
+    })
+    if (!connected) {
+      throw new Error(
+        'No se pudo iniciar sesión con passkey. Revisa que exista en este dispositivo o entra con Google o correo.'
+      )
+    }
+    setStoredPasskey(true)
+    writeSessionFlag(true)
+    setFlagged(true)
+  }, [client, connectProgrammatic, hubChain])
+
+  const refreshPasskey = useCallback(async () => {
+    if (!client) {
+      setStoredPasskey(false)
+      setLinkedPasskey(false)
+      return
+    }
+    const hasStored = await hasStoredPasskey(client).catch(() => false)
+    setStoredPasskey(hasStored)
+    if (isActive && isInAppWallet) {
+      const profiles = await getProfiles({ client }).catch(() => null)
+      setLinkedPasskey(
+        Boolean(profiles?.some((profile) => profile.type === 'passkey'))
+      )
+    } else {
+      setLinkedPasskey(false)
+    }
+  }, [client, isActive, isInAppWallet])
+
   const clearThirdwebFallback = useCallback(async () => {
     writeSessionFlag(false)
     setFlagged(false)
@@ -220,10 +277,21 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
   const passkey = useMemo<WalletPasskeyState>(
     () => ({
       available: storedPasskey,
+      isInApp: isInAppWallet,
       canCreate: isActive && isInAppWallet && !storedPasskey && !linkedPasskey,
+      signIn: signInWithPasskey,
       create: createPasskey,
+      refresh: refreshPasskey,
     }),
-    [createPasskey, isActive, isInAppWallet, storedPasskey, linkedPasskey]
+    [
+      createPasskey,
+      isActive,
+      isInAppWallet,
+      linkedPasskey,
+      refreshPasskey,
+      signInWithPasskey,
+      storedPasskey,
+    ]
   )
 
   const value = useMemo<ThirdwebFallbackContextValue>(
