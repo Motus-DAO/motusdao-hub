@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { usePathname } from 'next/navigation'
 import { useWallet, useWalletProvider, useWallets } from '@/lib/wallet'
 import { getEOAAddress } from '@/lib/wallet-utils'
 import {
@@ -59,6 +60,7 @@ type SiweSessionControllerValue = SiweSessionValue & {
 const SiweSessionContext = createContext<SiweSessionValue | null>(null)
 
 function useSiweSessionController(): SiweSessionControllerValue {
+  const pathname = usePathname()
   const { ready, authenticated, user, providerId, login, logout } = useWallet()
   const { provider } = useWalletProvider()
   const { wallets } = useWallets()
@@ -214,8 +216,11 @@ function useSiweSessionController(): SiweSessionControllerValue {
   useEffect(() => {
     if (isWalletLinkModeActive()) return
     if (sessionState !== 'ready' || sessionUserId) return
+    // The emailed purchase claim proves the mailbox and completes the account
+    // through its own endpoint. Do not pre-empt it with an extra OTP dialog.
+    if (pathname?.startsWith('/academia/activar')) return
     void ensureAccount()
-  }, [ensureAccount, sessionState, sessionUserId])
+  }, [ensureAccount, sessionState, sessionUserId, pathname])
 
   const completeAccountSetup = useCallback(async () => {
     const resolve = accountSetupResolveRef.current

@@ -148,6 +148,29 @@ describe('Admin · Academy payments', () => {
     assert.equal(rows[0].amount, '258.59')
   })
 
+  it('surfaces a paid guest order before the buyer activates an account', () => {
+    const rows = buildAcademyPaymentRows({
+      enrollments: [],
+      paidOrders: [
+        paidOrder({
+          id: 'order_guest',
+          userId: null,
+          user: null,
+          guestEmail: 'Invitado@Example.com',
+        }),
+      ],
+      now: NOW,
+    })
+
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].userId, null)
+    assert.equal(rows[0].email, 'invitado@example.com')
+    assert.equal(rows[0].eoaAddress, '')
+    assert.equal(rows[0].access, 'missing')
+    assert.equal(rows[0].orderId, 'order_guest')
+    assert.equal(summarizeAcademyPayments(rows).paidBuyers, 1)
+  })
+
   it('labels an access-only enrollment (QA/admin comp) without inventing a charge', () => {
     const rows = buildAcademyPaymentRows({
       enrollments: [enrollment({ id: 'enr_comp', purchasedAt: new Date('2026-07-08T00:00:00.000Z') })],

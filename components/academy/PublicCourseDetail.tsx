@@ -18,6 +18,10 @@ import {
 } from 'lucide-react'
 import { CTAButton } from '@/components/ui/CTAButton'
 import { CheckoutSuccessPanel } from '@/components/academy/CheckoutSuccessPanel'
+import {
+  GuestCheckoutSuccessPanel,
+  type GuestCheckoutStatus,
+} from '@/components/academy/GuestCheckoutSuccessPanel'
 import { CourseProgressBar } from '@/components/academy/CourseProgressBar'
 import { GlassCard } from '@/components/ui/GlassCard'
 import { GradientText } from '@/components/ui/GradientText'
@@ -113,6 +117,8 @@ function EnrollmentCTA({
   stripeEnabled,
   checkoutSuccess,
   checkoutPhase,
+  checkoutSessionId,
+  guestCheckout,
   payCurrency,
   usdToMxn,
   onPayCurrencyChange,
@@ -133,6 +139,8 @@ function EnrollmentCTA({
   stripeEnabled: boolean
   checkoutSuccess: boolean
   checkoutPhase: 'activating' | 'ready' | 'error'
+  checkoutSessionId: string | null
+  guestCheckout: GuestCheckoutStatus | null
   payCurrency: CourseCurrency
   usdToMxn: number | null
   onPayCurrencyChange: (currency: CourseCurrency) => void
@@ -205,6 +213,16 @@ function EnrollmentCTA({
   }
 
   if (checkoutSuccess && !enrollment?.paid) {
+    if (guestCheckout) {
+      return (
+        <GuestCheckoutSuccessPanel
+          sessionId={checkoutSessionId}
+          status={guestCheckout}
+          courseSlug={course.slug}
+          errorMessage={actionError}
+        />
+      )
+    }
     return <CheckoutSuccessPanel phase={checkoutPhase} errorMessage={actionError} />
   }
 
@@ -252,9 +270,13 @@ function EnrollmentCTA({
               Stripe cobrará {formatMoneyAmount(selectedAmount, payCurrency)}
             </p>
           )}
+          <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+            Compra sin crear cuenta. Stripe te pedirá el correo, el pago y la aceptación de
+            términos; después activas tu acceso desde el correo.
+          </p>
         </div>
       )}
-      {sessionIssue === 'missing' ? (
+      {sessionIssue === 'missing' && !usesStripeCheckout ? (
         <div className="space-y-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-left">
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
@@ -288,11 +310,11 @@ function EnrollmentCTA({
             </a>
           </div>
         </div>
-      ) : sessionState === 'no_wallet' ? (
+      ) : sessionState === 'no_wallet' && !usesStripeCheckout ? (
         <CTAButton size="lg" className="w-full" onClick={onLogin}>
-          Iniciar sesión para {usesStripeCheckout ? 'comprar' : 'inscribirse'}
+          Iniciar sesión para inscribirse
         </CTAButton>
-      ) : sessionState === 'needs_signature' ? (
+      ) : sessionState === 'needs_signature' && !usesStripeCheckout ? (
         <CTAButton size="lg" className="w-full gap-2" onClick={onSignIn} disabled={signing}>
           {signing && <Loader2 className="h-4 w-4 animate-spin" />}
           Firmar para {usesStripeCheckout ? 'comprar' : 'inscribirse'}
@@ -316,7 +338,7 @@ function EnrollmentCTA({
                     ? 'Renovar membresía'
                     : monthlyMembership
                       ? 'Activar membresía'
-                      : 'Empieza ahora'}
+                      : 'Comprar curso'}
                 </>
               )}
             </>
@@ -330,6 +352,14 @@ function EnrollmentCTA({
       {!sessionIssue && (actionError || signError) && (
         <p className="mt-3 text-center text-xs text-red-300">{actionError || signError}</p>
       )}
+      {usesStripeCheckout ? (
+        <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">
+          ¿Ya compraste sin cuenta?{' '}
+          <Link href="/academia/activar" className="underline underline-offset-2">
+            Recupera tu compra
+          </Link>
+        </p>
+      ) : null}
     </>
   )
 }
@@ -348,6 +378,8 @@ function CourseDetailView({
   stripeEnabled,
   checkoutSuccess,
   checkoutPhase,
+  checkoutSessionId,
+  guestCheckout,
   payCurrency,
   usdToMxn,
   onPayCurrencyChange,
@@ -368,6 +400,8 @@ function CourseDetailView({
   stripeEnabled: boolean
   checkoutSuccess: boolean
   checkoutPhase: 'activating' | 'ready' | 'error'
+  checkoutSessionId: string | null
+  guestCheckout: GuestCheckoutStatus | null
   payCurrency: CourseCurrency
   usdToMxn: number | null
   onPayCurrencyChange: (currency: CourseCurrency) => void
@@ -442,6 +476,8 @@ function CourseDetailView({
                   stripeEnabled={stripeEnabled}
                   checkoutSuccess={checkoutSuccess}
                   checkoutPhase={checkoutPhase}
+                  checkoutSessionId={checkoutSessionId}
+                  guestCheckout={guestCheckout}
                   payCurrency={payCurrency}
                   usdToMxn={usdToMxn}
                   onPayCurrencyChange={onPayCurrencyChange}
@@ -622,6 +658,7 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
   const [checkoutSuccess, setCheckoutSuccess] = useState(false)
   const [redirectingToCourse, setRedirectingToCourse] = useState(false)
   const [checkoutSessionId, setCheckoutSessionId] = useState<string | null>(null)
+  const [guestCheckout, setGuestCheckout] = useState<GuestCheckoutStatus | null>(null)
   const [payCurrency, setPayCurrency] = useState<CourseCurrency>('USD')
   const [usdToMxn, setUsdToMxn] = useState<number | null>(null)
 
@@ -701,7 +738,7 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
   }, [])
 
   useEffect(() => {
-    if (!checkoutSuccess || !course || enrollment?.paid || !isSessionReady || !checkoutSessionId) return
+    if (!checkoutSuccess || !course || enrollment?.paid || !checkoutSessionId) return
 
     let cancelled = false
     setPaymentConfirming(true)
@@ -717,7 +754,10 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
         })
 
         if (confirmResponse.ok) {
-          const body = (await confirmResponse.json()) as { enrollment?: EnrollmentSummary }
+          const body = (await confirmResponse.json()) as {
+            enrollment?: EnrollmentSummary
+            guest?: boolean
+          }
           if (body.enrollment && !cancelled) {
             invalidateUserEnrollmentsCache()
             setEnrollment(body.enrollment)
@@ -743,8 +783,26 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
             `/api/stripe/checkout-status?sessionId=${encodeURIComponent(checkoutSessionId)}`
           )
           if (statusResponse.ok) {
-            const status = (await statusResponse.json()) as { enrollment?: EnrollmentSummary | null }
-            if (status.enrollment && !cancelled) {
+            const status = (await statusResponse.json()) as {
+              guest?: boolean
+              enrollment?: EnrollmentSummary | null
+              paid?: boolean
+              claimed?: boolean
+              guestEmailMasked?: string | null
+              courseSlug?: string | null
+            }
+            if (status.guest && !cancelled) {
+              setGuestCheckout({
+                paid: Boolean(status.paid),
+                claimed: Boolean(status.claimed),
+                emailMasked: status.guestEmailMasked ?? null,
+                courseSlug: status.courseSlug ?? course.slug,
+              })
+              if (status.paid) {
+                setPaymentConfirming(false)
+                return
+              }
+            } else if (status.enrollment && !cancelled) {
               invalidateUserEnrollmentsCache()
               setEnrollment(status.enrollment)
               setPaymentConfirming(false)
@@ -756,12 +814,14 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
           // Keep polling.
         }
 
-        invalidateUserEnrollmentsCache()
-        const match = await loadEnrollment(course.id, undefined, true)
-        if (match?.paid && !cancelled) {
-          setPaymentConfirming(false)
-          window.history.replaceState({}, '', `/academia/${course.slug}`)
-          return
+        if (isSessionReady) {
+          invalidateUserEnrollmentsCache()
+          const match = await loadEnrollment(course.id, undefined, true)
+          if (match?.paid && !cancelled) {
+            setPaymentConfirming(false)
+            window.history.replaceState({}, '', `/academia/${course.slug}`)
+            return
+          }
         }
       }
 
@@ -850,8 +910,49 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
     setActionError(null)
     setSessionIssue(null)
 
+    // Guest Checkout: paid courses go straight to Stripe. No wallet, SIWE,
+    // OTP or account creation is required before payment. A signed-in buyer
+    // keeps using their existing userId so identity is preserved.
+    if (courseRequiresPayment(course) && stripeEnabled) {
+      setEnrolling(true)
+      try {
+        const session = await fetchAppSession().catch(() => null)
+        const userId =
+          session?.authenticated && session.userId ? session.userId : null
+        const response = await authFetch('/api/stripe/checkout-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...(userId ? { userId } : {}),
+            courseId: course.id,
+            currency: payCurrency,
+          }),
+        })
+
+        if (!response.ok) {
+          const body = (await response.json().catch(() => ({}))) as { error?: string }
+          throw new Error(body.error || 'No se pudo iniciar el pago')
+        }
+
+        const body = (await response.json()) as { url?: string }
+        if (!body.url) {
+          throw new Error('No se recibió la URL de pago')
+        }
+
+        window.location.href = body.url
+      } catch (enrollError) {
+        setActionError(
+          enrollError instanceof Error ? enrollError.message : 'No se pudo iniciar el pago'
+        )
+      } finally {
+        setEnrolling(false)
+      }
+      return
+    }
+
     if (!authenticated) {
-      // Continue the purchase automatically once the provider modal finishes.
+      // Free/QA enrollment still needs a Hub account. Continue automatically
+      // once the provider modal finishes.
       setPendingPurchase(true)
       try {
         await login()
@@ -892,31 +993,6 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
       const userId = session.userId
       if (!userId) {
         setActionError('No pudimos completar tu cuenta. Intenta de nuevo.')
-        return
-      }
-
-      if (courseRequiresPayment(course) && stripeEnabled) {
-        const response = await authFetch('/api/stripe/checkout-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId,
-            courseId: course.id,
-            currency: payCurrency,
-          }),
-        })
-
-        if (!response.ok) {
-          const body = (await response.json().catch(() => ({}))) as { error?: string }
-          throw new Error(body.error || 'No se pudo iniciar el pago')
-        }
-
-        const body = (await response.json()) as { url?: string }
-        if (!body.url) {
-          throw new Error('No se recibió la URL de pago')
-        }
-
-        window.location.href = body.url
         return
       }
 
@@ -995,6 +1071,8 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
       stripeEnabled,
       checkoutSuccess,
       checkoutPhase,
+      checkoutSessionId,
+      guestCheckout,
       payCurrency,
       usdToMxn,
       onPayCurrencyChange: setCurrencyPreference,

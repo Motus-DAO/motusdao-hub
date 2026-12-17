@@ -149,7 +149,7 @@ export function MotusLoginModal({
             onClick={() => void runConnect('waap', false)}
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
-            {loading ? 'Abriendo…' : 'Continuar con Human Tech'}
+            {loading ? 'Abriendo…' : 'Continuar'}
           </CTAButton>
 
           {thirdwebEnabled ? (

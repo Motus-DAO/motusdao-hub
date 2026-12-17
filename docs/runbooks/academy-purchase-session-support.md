@@ -124,10 +124,14 @@ y elimina el cupón/código en Stripe al terminar la prueba.
 - La fuente es `loadAcademyPaymentData()` (`lib/admin/academy-payments-server.ts`), compartida por
   la página y el KPI del dashboard para que ambos números coincidan.
 
-**Límite importante:** si el intento se queda **antes de completar el alta mínima**
-no se crea `User`, `Enrollment` ni `Order`; no hay fila que buscar. Una vez completado
-el diálogo, el `User` mínimo sí se crea, pero la compra solo existe si Stripe/la
-inscripción terminan. `POST /api/auth/verify` sigue registrando en logs de Vercel:
+**Cambio Guest Checkout (2026-12-16):** las compras nuevas pueden existir como
+`Order` pagado con `userId = null` y `guestEmail`, antes de crear `User` o
+`Enrollment`. Esas filas aparecen en `/admin/pagos` como “Compra de invitado sin
+cuenta todavía” / “Pagado sin acceso” hasta que el comprador abre el enlace de
+`/academia/activar`. El `User` se crea al reclamar; si el correo ya pertenece a una
+cuenta, no se fusiona ni se vincula la wallet automáticamente. Para compras previas
+al deploy sigue aplicando el límite histórico: sin `User`, `Enrollment` ni `Order`
+no hay fila que buscar. `POST /api/auth/verify` sigue registrando en logs de Vercel:
 
 ```text
 [auth/verify] signer has no Hub account { address: '0x…', authProvider: 'waap' | 'thirdweb' }

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { requireSelfOrAdmin } from '@/lib/auth/guards'
 import { handleAuthError } from '@/lib/auth/session'
 import {
+  assertAllowedMutationOrigin,
   isAllowedOrigin,
   originFromRequestHeaders,
 } from '@/lib/auth/allowed-origins'
@@ -15,7 +16,8 @@ import { getStripeClient, isStripeConfigured, toStripeUnitAmount } from '@/lib/s
 import { toInputJson } from '@/lib/prisma-json'
 
 const checkoutSchema = z.object({
-  userId: z.string().min(1),
+  /** Optional: Guest Checkout omits it entirely. */
+  userId: z.string().min(1).optional(),
   courseId: z.string().min(1),
   currency: z.enum(['MXN', 'USD']).optional(),
 })
@@ -60,8 +62,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    assertAllowedMutationOrigin(request.headers)
     const body = checkoutSchema.parse(await request.json())
-    await requireSelfOrAdmin(request, body.userId)
+    const userId = body.userId ?? null
+
+    if (userId) {
+      await requireSelfOrAdmin(request, userId)
+    }
 
     const course = await prisma.course.findFirst({
       where: { id: body.courseId, isPublished: true },
@@ -78,21 +85,24 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const existingEnrollment = await prisma.enrollment.findUnique({
-      where: {
-        userId_courseId: {
-          userId: body.userId,
-          courseId: course.id,
+    if (userId) {
+      const existingEnrollment = await prisma.enrollment.findUnique({
+        where: {
+          userId_courseId: {
+            userId,
+            courseId: course.id,
+          },
         },
-      },
-    })
+      })
 
-    if (existingEnrollment && hasActiveEnrollmentAccess(existingEnrollment, course)) {
-      return NextResponse.json({ error: 'Ya estás inscrito en este curso' }, { status: 409 })
+      if (existingEnrollment && hasActiveEnrollmentAccess(existingEnrollment, course)) {
+        return NextResponse.json({ error: 'Ya estás inscrito en este curso' }, { status: 409 })
+      }
     }
 
     const billingInterval = normalizeBillingInterval(course.billingInterval)
     const isSubscription = isMonthlyCourse(course)
+    const guestCheckout = !userId
 
     const payCurrency = normalizeCourseCurrency(body.currency || course.priceCurrency)
     const fx = await getUsdToMxnRate()
@@ -106,25 +116,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'El monto convertido no es válido' }, { status: 400 })
     }
 
+    const returnBase = checkoutReturnBase(request)
+    const baseMetadata = {
+      courseId: course.id,
+      courseSlug: course.slug,
+      provider: 'stripe',
+      priceCurrency,
+      billingInterval,
+      baseCurrency: normalizeCourseCurrency(course.priceCurrency),
+      baseAmount: Number(course.priceAmount),
+      fxUsdMxn: fx.rate,
+      fxSource: fx.source,
+      fxDate: fx.date,
+      guestCheckout,
+      returnOrigin: returnBase,
+    }
+
     const order = await prisma.order.create({
       data: {
-        userId: body.userId,
+        userId,
         currency: priceCurrency,
         subtotalAmount: unitAmount,
         totalAmount: unitAmount,
         notes: `Academy course: ${course.title}`,
-        metadata: toInputJson({
-          courseId: course.id,
-          courseSlug: course.slug,
-          provider: 'stripe',
-          priceCurrency,
-          billingInterval,
-          baseCurrency: normalizeCourseCurrency(course.priceCurrency),
-          baseAmount: Number(course.priceAmount),
-          fxUsdMxn: fx.rate,
-          fxSource: fx.source,
-          fxDate: fx.date,
-        }),
+        metadata: toInputJson(baseMetadata),
         items: {
           create: {
             type: 'course',
@@ -141,19 +156,28 @@ export async function POST(request: NextRequest) {
     })
 
     const stripe = getStripeClient()
-    const returnBase = checkoutReturnBase(request)
     const successUrl = `${returnBase}/academia/${course.slug}?checkout=success&session_id={CHECKOUT_SESSION_ID}`
     const cancelUrl = `${returnBase}/academia/${course.slug}?checkout=cancelled`
+    const legalBase = SITE_URL.replace(/\/$/, '')
 
     const session = await stripe.checkout.sessions.create({
       mode: isSubscription ? 'subscription' : 'payment',
       allow_promotion_codes: true,
+      // Stripe collects email, payment details and the purchase-terms consent.
+      consent_collection: {
+        terms_of_service: 'required',
+      },
+      custom_text: {
+        terms_of_service_acceptance: {
+          message: `Acepto los [términos y condiciones de compra](${legalBase}/terms) y la [política de privacidad](${legalBase}/privacy).`,
+        },
+      },
       success_url: successUrl,
       cancel_url: cancelUrl,
       client_reference_id: order.id,
       metadata: {
         orderId: order.id,
-        userId: body.userId,
+        ...(userId ? { userId } : { guestCheckout: 'true' }),
         courseId: course.id,
         priceCurrency,
         billingInterval,
@@ -184,16 +208,7 @@ export async function POST(request: NextRequest) {
       where: { id: order.id },
       data: {
         metadata: toInputJson({
-          courseId: course.id,
-          courseSlug: course.slug,
-          provider: 'stripe',
-          priceCurrency,
-          billingInterval,
-          baseCurrency: normalizeCourseCurrency(course.priceCurrency),
-          baseAmount: Number(course.priceAmount),
-          fxUsdMxn: fx.rate,
-          fxSource: fx.source,
-          fxDate: fx.date,
+          ...baseMetadata,
           stripeSessionId: session.id,
         }),
       },
@@ -208,6 +223,7 @@ export async function POST(request: NextRequest) {
       orderId: order.id,
       sessionId: session.id,
       url: session.url,
+      guest: guestCheckout,
     })
   } catch (error) {
     const authResponse = handleAuthError(error)

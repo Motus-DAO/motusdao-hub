@@ -5,16 +5,25 @@ import {
 } from '@/lib/academy/stripe-api-helpers'
 import { normalizeBillingInterval } from '@/lib/academy/enrollment-access'
 import { fulfillStripeCourseCheckout } from '@/lib/academy/stripe-fulfillment'
+import { extractStripeCheckoutEmail, sendGuestClaimEmail } from '@/lib/academy/guest-checkout'
+import { prisma } from '@/lib/prisma'
+import { SITE_URL } from '@/lib/constants'
 import { getStripeClient } from '@/lib/stripe'
 
 export async function stripeSessionToFulfillmentParams(session: Stripe.Checkout.Session) {
   const orderId = session.metadata?.orderId
-  const userId = session.metadata?.userId
+  const userId = session.metadata?.userId?.trim() || null
+  const guestCheckout = session.metadata?.guestCheckout === 'true'
   const courseId = session.metadata?.courseId
   const billingInterval = normalizeBillingInterval(session.metadata?.billingInterval)
 
-  if (!orderId || !userId || !courseId) {
+  if (!orderId || !courseId || (!userId && !guestCheckout)) {
     throw new Error('Stripe session missing metadata')
+  }
+
+  const guestEmail = userId ? null : extractStripeCheckoutEmail(session)
+  if (!userId && !guestEmail) {
+    throw new Error('Guest checkout missing customer email')
   }
 
   if (session.mode === 'subscription') {
@@ -41,6 +50,7 @@ export async function stripeSessionToFulfillmentParams(session: Stripe.Checkout.
     return {
       orderId,
       userId,
+      guestEmail,
       courseId,
       amount: amountTotal / 100,
       currency: currency.toUpperCase(),
@@ -68,6 +78,7 @@ export async function stripeSessionToFulfillmentParams(session: Stripe.Checkout.
   return {
     orderId,
     userId,
+    guestEmail,
     courseId,
     amount: amountTotal / 100,
     currency: currency.toUpperCase(),
@@ -81,5 +92,48 @@ export async function stripeSessionToFulfillmentParams(session: Stripe.Checkout.
 }
 
 export async function fulfillCourseFromStripeSession(session: Stripe.Checkout.Session) {
-  return fulfillStripeCourseCheckout(await stripeSessionToFulfillmentParams(session))
+  const params = await stripeSessionToFulfillmentParams(session)
+  const result = await fulfillStripeCourseCheckout(params)
+
+  if (!result.guestClaimToken || !params.guestEmail) {
+    return result
+  }
+
+  const metadata =
+    result.order.metadata &&
+    typeof result.order.metadata === 'object' &&
+    !Array.isArray(result.order.metadata)
+      ? (result.order.metadata as Record<string, unknown>)
+      : {}
+  const courseItem = result.order.items.find((item) => item.type === 'course')
+  const courseTitle = courseItem?.description ?? 'Tu curso de Academia'
+  const returnOrigin =
+    typeof metadata.returnOrigin === 'string' &&
+    metadata.returnOrigin.startsWith('http')
+      ? metadata.returnOrigin
+      : SITE_URL
+
+  try {
+    await sendGuestClaimEmail({
+      to: params.guestEmail,
+      courseTitle,
+      token: result.guestClaimToken,
+      origin: returnOrigin,
+    })
+    await prisma.order
+      .update({
+        where: { id: result.order.id },
+        data: { guestClaimEmailSentAt: new Date() },
+      })
+      .catch(() => undefined)
+  } catch (error) {
+    // The payment is already safely recorded. The buyer can resend the claim
+    // link from the success page or /academia/activar.
+    console.error(
+      '[guest-checkout] Failed to send claim email:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
+  }
+
+  return result
 }

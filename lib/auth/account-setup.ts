@@ -503,8 +503,9 @@ export async function createMinimalAccount(params: {
   email: string
   code?: string
   /**
-   * Must come from resolveVerifiedProviderEmail() on the server, never from
-   * client input. It is checked against the requested email below.
+   * Must come from server-side verified evidence (resolveVerifiedProviderEmail
+   * or a validated emailed claim token), never directly from client input.
+   * It is checked against the requested email below.
    */
   providerVerifiedEmail?: string | null
   consentToTerms: boolean

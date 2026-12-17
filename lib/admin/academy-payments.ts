@@ -38,12 +38,13 @@ export type AcademyPaymentEnrollmentInput = {
 
 export type AcademyPaymentOrderInput = {
   id: string
-  userId: string
+  userId: string | null
   status: string
   currency: string
   totalAmount: { toString(): string } | string | number
   createdAt: Date
-  user: AcademyPaymentUser
+  user: AcademyPaymentUser | null
+  guestEmail?: string | null
   items: Array<{
     type: string
     description: string
@@ -56,7 +57,7 @@ export type AcademyPaymentRow = {
   key: string
   enrollmentId: string | null
   orderId: string | null
-  userId: string
+  userId: string | null
   userName: string | null
   email: string
   eoaAddress: string
@@ -169,7 +170,9 @@ export function buildAcademyPaymentRows(input: {
     for (const item of order.items) {
       if (item.type !== 'course' || !item.courseId) continue
 
-      const key = rowKey(order.userId, item.courseId)
+      const key = order.userId
+        ? rowKey(order.userId, item.courseId)
+        : `guest:${order.id}:${item.courseId}`
       const existing = rows.get(key)
       const course = item.course
 
@@ -190,9 +193,9 @@ export function buildAcademyPaymentRows(input: {
         enrollmentId: null,
         orderId: order.id,
         userId: order.userId,
-        userName: displayName(order.user),
-        email: order.user.email,
-        eoaAddress: order.user.eoaAddress,
+        userName: order.user ? displayName(order.user) : null,
+        email: order.user?.email ?? order.guestEmail?.trim().toLowerCase() ?? 'Sin correo',
+        eoaAddress: order.user?.eoaAddress ?? '',
         courseId: item.courseId,
         courseTitle: course?.title ?? item.description,
         courseSlug: course?.slug ?? '',
@@ -230,7 +233,7 @@ export function summarizeAcademyPayments(
 
   for (const row of rows) {
     // "Buyers" means an actual charge, not a QA/admin comp with access only.
-    if (row.provider === 'stripe') buyers.add(row.userId)
+    if (row.provider === 'stripe') buyers.add(row.userId ?? row.key)
     if (row.access === 'active') active += 1
     else if (row.access === 'expired') expired += 1
     else missing += 1

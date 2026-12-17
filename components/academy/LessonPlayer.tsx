@@ -116,8 +116,8 @@ function LockedLessonPanel({
 
   const ctaLabel = usesStripeCheckout
     ? monthlyMembership
-      ? 'Suscribirse e inscribirse'
-      : 'Comprar e inscribirse'
+      ? 'Activar membresía'
+      : 'Comprar curso'
     : complimentaryQaEnroll
       ? 'Inscribirse (QA sin cobro)'
       : 'Inscribirse al curso'
@@ -138,7 +138,8 @@ function LockedLessonPanel({
       </div>
       {usesStripeCheckout && (
         <p className="mt-4 text-xs text-muted-foreground">
-          Pago seguro con Stripe · moneda: {payCurrency}
+          Pago seguro con Stripe · moneda: {payCurrency}. Compra sin crear cuenta; activa tu
+          acceso desde el correo.
         </p>
       )}
     </GlassCard>
@@ -522,18 +523,17 @@ export function LessonPlayer({
     setActionError(null)
 
     try {
-      const activeUserId = userId || (await ensureSession())
-      if (!activeUserId) {
-        setActionError('Inicia sesión para inscribirte al curso.')
-        return
-      }
-
+      // Guest Checkout: paid courses go straight to Stripe without requiring
+      // an account. Signed-in buyers still attach the order to their userId.
       if (courseRequiresPayment(course) && stripeEnabled) {
+        const session = await fetchAppSession().catch(() => null)
+        const sessionUserId =
+          session?.authenticated && session.userId ? session.userId : null
         const response = await authFetch('/api/stripe/checkout-session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            userId: activeUserId,
+            ...(sessionUserId ? { userId: sessionUserId } : {}),
             courseId: course.id,
             currency: payCurrency,
           }),
@@ -550,6 +550,12 @@ export function LessonPlayer({
         }
 
         window.location.href = body.url
+        return
+      }
+
+      const activeUserId = userId || (await ensureSession())
+      if (!activeUserId) {
+        setActionError('Inicia sesión para inscribirte al curso.')
         return
       }
 
@@ -690,6 +696,7 @@ export function LessonPlayer({
     courseSlug === PRAXIS_BLOCK_SLUG && lesson.slug === 'de-praxis-a-validacion'
   const nextLesson = getNextLesson(course, lessonSlug)
   const isLastLesson = !nextLesson
+  const usesStripeCheckout = courseRequiresPayment(course) && stripeEnabled
 
   const navigateAfterLesson = () => {
     if (nextLesson) {
@@ -908,7 +915,11 @@ export function LessonPlayer({
                   <p className="mt-4 text-sm text-red-300">{actionError || signError}</p>
                 )}
 
-                {!authenticated && ready && sessionState === 'no_wallet' && access.requiresEnrollment && (
+                {!usesStripeCheckout &&
+                  !authenticated &&
+                  ready &&
+                  sessionState === 'no_wallet' &&
+                  access.requiresEnrollment && (
                   <p className="mt-4 text-sm text-muted-foreground">
                     <button type="button" onClick={() => void login().catch(() => undefined)} className="text-mauve-300 underline">
                       Inicia sesión
@@ -917,7 +928,7 @@ export function LessonPlayer({
                   </p>
                 )}
 
-                {sessionState === 'needs_signature' && (
+                {!usesStripeCheckout && sessionState === 'needs_signature' && (
                   <div className="mt-4">
                     <CTAButton
                       size="sm"

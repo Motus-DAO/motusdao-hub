@@ -123,6 +123,8 @@ export default function AcademyAccountPage() {
   const { sessionState, signing, signError, signIn, isSessionReady, sessionUserId } =
     useSiweSession()
   const { theme, setTheme } = useUIStore()
+  const openLoginModal = useUIStore((state) => state.openLoginModal)
+  const autoOpenedLoginRef = useRef(false)
 
   const [account, setAccount] = useState<AcademyAccountPayload | null>(null)
   const [name, setName] = useState('')
@@ -180,6 +182,19 @@ export default function AcademyAccountPage() {
   useEffect(() => {
     if (isSessionReady) void loadAccount()
   }, [isSessionReady, loadAccount, sessionUserId])
+
+  // "Mi cuenta" without a session opens the shared authentication modal
+  // directly instead of showing a dead-end sign-in card.
+  useEffect(() => {
+    if (!ready) return
+    if (authenticated) {
+      autoOpenedLoginRef.current = false
+      return
+    }
+    if (sessionState !== 'no_wallet' || autoOpenedLoginRef.current) return
+    autoOpenedLoginRef.current = true
+    void openLoginModal('academia-mi-cuenta').catch(() => undefined)
+  }, [ready, authenticated, sessionState, openLoginModal])
 
   const logoutAndGoHome = async () => {
     await logoutAppSession().catch(() => undefined)

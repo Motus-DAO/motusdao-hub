@@ -343,13 +343,19 @@ export default function AdminAcademyPaymentsPage() {
                         <td className="px-4 py-3">
                           <p className="font-medium">{row.userName ?? 'Sin perfil'}</p>
                           <p className="break-all text-xs text-muted-foreground">{row.email}</p>
-                          <p
-                            className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-muted-foreground/80"
-                            title={row.eoaAddress}
-                          >
-                            <Wallet className="h-3 w-3" />
-                            {truncate(row.eoaAddress)}
-                          </p>
+                          {row.eoaAddress ? (
+                            <p
+                              className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-muted-foreground/80"
+                              title={row.eoaAddress}
+                            >
+                              <Wallet className="h-3 w-3" />
+                              {truncate(row.eoaAddress)}
+                            </p>
+                          ) : (
+                            <p className="mt-0.5 text-[11px] text-muted-foreground/80">
+                              Compra de invitado sin cuenta todavía
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <p className="font-medium">{row.courseTitle}</p>
@@ -443,7 +449,7 @@ export default function AdminAcademyPaymentsPage() {
                       </p>
                     </div>
                     <p className="font-mono text-[11px] text-muted-foreground" title={row.eoaAddress}>
-                      {truncate(row.eoaAddress)}
+                      {row.eoaAddress ? truncate(row.eoaAddress) : 'Compra de invitado sin cuenta todavía'}
                     </p>
                   </div>
                 )

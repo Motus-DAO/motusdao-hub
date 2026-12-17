@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { fulfillCourseFromStripeSession } from '@/lib/academy/stripe-session'
-import { assertAuthenticatedUser } from '@/lib/auth/guards'
-import { handleAuthError, requireSession } from '@/lib/auth/session'
+import { handleAuthError, getSessionFromRequest } from '@/lib/auth/session'
 import { getStripeClient, isStripeConfigured } from '@/lib/stripe'
 
 const confirmSchema = z.object({
@@ -16,17 +15,41 @@ export async function POST(request: NextRequest) {
     }
 
     const body = confirmSchema.parse(await request.json())
-    const auth = await requireSession(request)
-    const userId = assertAuthenticatedUser(auth)
-
+    const auth = await getSessionFromRequest(request)
     const stripe = getStripeClient()
     const checkoutSession = await stripe.checkout.sessions.retrieve(body.sessionId)
+    const metadataUserId = checkoutSession.metadata?.userId?.trim() || null
+    const guestCheckout =
+      !metadataUserId && checkoutSession.metadata?.guestCheckout === 'true'
 
-    if (checkoutSession.metadata?.userId !== userId) {
+    if (!metadataUserId && !guestCheckout) {
       return NextResponse.json({ error: 'No autorizado para esta sesión de pago' }, { status: 403 })
     }
 
+    if (metadataUserId) {
+      const userId = auth?.userId ?? null
+      if (!userId) {
+        return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+      }
+      if (metadataUserId !== userId) {
+        return NextResponse.json({ error: 'No autorizado para esta sesión de pago' }, { status: 403 })
+      }
+    }
+
     const result = await fulfillCourseFromStripeSession(checkoutSession)
+
+    if (guestCheckout) {
+      const enrollment =
+        result.enrollment && auth?.userId === result.enrollment.userId
+          ? result.enrollment
+          : undefined
+      return NextResponse.json({
+        success: true,
+        guest: true,
+        alreadyFulfilled: result.alreadyFulfilled ?? false,
+        ...(enrollment ? { enrollment } : {}),
+      })
+    }
 
     return NextResponse.json({
       success: true,

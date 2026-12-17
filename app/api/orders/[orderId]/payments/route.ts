@@ -33,7 +33,15 @@ export async function POST(
       return NextResponse.json({ error: 'Orden no encontrada' }, { status: 404 })
     }
 
+    if (!order.userId) {
+      return NextResponse.json(
+        { error: 'La orden todavía no tiene una cuenta asociada' },
+        { status: 409 }
+      )
+    }
+
     await requireSelfOrAdmin(request, order.userId)
+    const orderUserId = order.userId
 
     const amount = Number(body.amount)
     if (!Number.isFinite(amount) || amount < 0) {
@@ -44,7 +52,7 @@ export async function POST(
       const payment = await tx.payment.create({
         data: {
           orderId,
-          userId: order.userId,
+          userId: orderUserId,
           amount,
           currency: body.currency,
           destination: body.destination,
@@ -72,7 +80,7 @@ export async function POST(
       if (body.transactionHash) {
         await tx.paymentLog.create({
           data: {
-            fromUserId: order.userId,
+            fromUserId: orderUserId,
             destination: body.destination,
             destinationAddress: body.destinationAddress,
             amount: String(body.amount),

@@ -1669,18 +1669,29 @@ p[class*="HelpTextContainer"] * {
 }
 
 /*
- * The wallet shell is position:fixed with left, right, and width all set.
- * Global max-width: 100% leaves a strip on the right where clicks still land.
- * Stretch it to the viewport while it is open. JS drops pointer-events when
- * the modal is not actually in use.
+ * WaaP default shell (docs.waap.human.tech/for-apps/style):
+ * #waap-wallet-iframe-container > #waap-wallet-iframe-wrapper > iframe.
+ * Our global `* { max-width: 100% }` can collapse the SDK's fixed shell and
+ * leave dead strips; keep the official full-viewport container and let the
+ * wrapper/iframe keep their SDK dimensions. Do not add transforms, filters,
+ * backdrop-filter or opacity<1 to ancestors of the iframe (IOV2/CAPTCHA).
+ * JS drops pointer-events when the modal is not actually in use.
  */
 #waap-wallet-iframe-container,
 #silk-wallet-iframe-container {
   max-width: none !important;
   max-height: none !important;
   inset: 0 !important;
-  width: auto !important;
-  height: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+#waap-wallet-iframe-container #waap-wallet-iframe-wrapper,
+#waap-wallet-iframe-container #waap-wallet-iframe,
+#silk-wallet-iframe-container #silk-wallet-iframe-wrapper,
+#silk-wallet-iframe-container #silk-wallet-iframe {
+  max-width: none !important;
+  max-height: none !important;
 }
 
 /* A closed WaaP shell must never intercept Hub controls behind it. */

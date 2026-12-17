@@ -11,6 +11,8 @@ import {
 } from 'react'
 import type { Address } from 'viem'
 import { getWalletConnectProjectId } from '@/lib/wallet/config'
+import { buildWaapInitOptions, loadWaapLogoDataUrl } from '@/lib/wallet/waap-config'
+import { SITE_URL } from '@/lib/constants'
 import {
   isEmbeddedWaapLoginMethod,
   releaseHiddenWaapOverlayInput,
@@ -149,10 +151,6 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
         }
 
         const walletConnectProjectId = getWalletConnectProjectId()
-        const authenticationMethods: Array<'email' | 'phone' | 'social' | 'wallet'> =
-          walletConnectProjectId
-            ? ['email', 'phone', 'social', 'wallet']
-            : ['email', 'phone', 'social']
 
         if (!walletConnectProjectId) {
           console.warn(
@@ -162,25 +160,18 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
 
         const origin =
           typeof window !== 'undefined' ? window.location.origin : undefined
+        const logoDataUrl = await loadWaapLogoDataUrl()
 
         // v2+: initWaaP returns the provider; also assigns window.waap.
-        // Absolute logo avoids blank branding inside the cross-origin iframe.
-        const provider = waapSdk.initWaaP({
-          environment: 'production',
-          config: {
-            authenticationMethods,
-            allowedSocials: ['google', 'twitter'],
-            styles: {
-              darkMode: true,
-            },
-          },
-          project: {
-            name: 'MotusDAO',
-            ...(origin ? { logo: `${origin}/logo.svg` } : {}),
-            entryTitle: 'Welcome to MotusDAO',
-          },
-          ...(walletConnectProjectId ? { walletConnectProjectId } : {}),
-        })
+        // Use the official config shape with a base64 logo (docs.waap).
+        const provider = waapSdk.initWaaP(
+          buildWaapInitOptions({
+            origin,
+            legalBase: SITE_URL,
+            walletConnectProjectId,
+            logoDataUrl,
+          })
+        )
 
         if (cancelled) {
           provider.destroy?.()

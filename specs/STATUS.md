@@ -3,7 +3,7 @@
 > **Único doc de estado.** El detalle vive en los specs; la taxonomía y las fases viven en
 > [platform-harmonize.md](./platform-harmonize.md). No dupliques tablas de estado en otros docs.
 >
-> **Última verificación:** 2026-12-15 · M4-A1-A @ `69f641b` · Owner: product + eng.
+> **Última verificación:** 2026-12-16 · M4-A1-A @ `69f641b` + Guest Checkout local · Owner: product + eng.
 >
 > Planes: [SDD-safety-plan](../docs/specs/SDD-safety-plan.md) ·
 > [SDD-chat-data](../docs/specs/SDD-chat-data.md) ·
@@ -133,6 +133,7 @@ Detalle: [spec](./celo-attribution.md).
 | Trabajo | Qué falta | Riesgo |
 |---------|-----------|--------|
 | **Academia M4-A1** | Hub slices B (`63b1d6d`) y A (`69f641b`) shipped con Vercel success. Falta landing repo/rewrites y E1 preview | [SDD](./m4-academy-launch.md) · [runbook B](../docs/runbooks/academy-minimal-account.md) · [routing A](../docs/architecture/academy-routing.md) |
+| **Academia Guest Checkout** | Código en main + migración `20261217050000_guest_checkout` aplicada en producción (2026-12-17); QA manual de producción con cupón TEST pendiente | [spec](./academy-guest-checkout.md) |
 | **Mis usuarios — roster slice 1** | QA visual local con cuenta PSM; después validar en producción | Datos reales + métricas implementados en `cc787a9` / `f7e2496`; gate 249/249 y build verdes |
 | **Chat-data slice 6 (data key mode)** | Implementar CD6-1…CD6-5: `account` default, `wallet` avanzado, Psychat archive + bitácora; tag baseline antes del primer commit de código | [slice 6](./chat-data-slice-6-account-wallet-data-key.md) **LOCKED SDD** |
 | **Identity multi-wallet (I2–I4)** | Vercel: `migrate deploy` `20261117082000_linked_wallets`; QA vincular 2ª wallet en `/perfil` + login con ambas | [spec](./identity-waap-thirdweb-siwe-multilink.md) SHIPPED |
