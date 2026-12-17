@@ -22,15 +22,16 @@ export function getThirdwebClientId(): string | undefined {
   return clientId || undefined
 }
 
-/** WebAuthn RP id; defaults to hostname from NEXT_PUBLIC_APP_URL (prod). Local uses browser host. */
+/**
+ * Optional shared WebAuthn RP ID. Leave unset so Thirdweb uses the current
+ * browser hostname (required when the same build serves app.motusdao.org and
+ * academia.motusdao.org). Setting a parent domain such as `motusdao.org`
+ * shares passkeys across subdomains, but credentials created with a different
+ * RP ID stop being usable.
+ */
 export function getThirdwebPasskeyDomain(): string | undefined {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim()
-  if (!appUrl) return undefined
-  try {
-    return new URL(appUrl).hostname
-  } catch {
-    return undefined
-  }
+  const explicit = process.env.NEXT_PUBLIC_THIRDWEB_PASSKEY_DOMAIN?.trim().toLowerCase()
+  return explicit || undefined
 }
 
 /**

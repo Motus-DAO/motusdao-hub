@@ -11,6 +11,7 @@ const envKeys = [
   'NEXT_PUBLIC_THIRDWEB_CLIENT_ID',
   'NEXT_PUBLIC_THIRDWEB_FALLBACK_ENABLED',
   'NEXT_PUBLIC_APP_URL',
+  'NEXT_PUBLIC_THIRDWEB_PASSKEY_DOMAIN',
 ] as const
 
 function snapshotEnv(): Record<(typeof envKeys)[number], string | undefined> {
@@ -66,12 +67,24 @@ describe('getThirdwebClientId', () => {
 })
 
 describe('getThirdwebPasskeyDomain', () => {
-  it('parses hostname from NEXT_PUBLIC_APP_URL', async () => {
+  it('leaves the RP ID unset by default so each browser host is used', async () => {
     const { getThirdwebPasskeyDomain } = await import('./config')
     const snapshot = snapshotEnv()
-    process.env.NEXT_PUBLIC_APP_URL = 'https://hub.example.org/path'
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.motusdao.org'
+    delete process.env.NEXT_PUBLIC_THIRDWEB_PASSKEY_DOMAIN
     try {
-      assert.equal(getThirdwebPasskeyDomain(), 'hub.example.org')
+      assert.equal(getThirdwebPasskeyDomain(), undefined)
+    } finally {
+      restoreEnv(snapshot)
+    }
+  })
+
+  it('uses an explicit shared passkey domain when configured', async () => {
+    const { getThirdwebPasskeyDomain } = await import('./config')
+    const snapshot = snapshotEnv()
+    process.env.NEXT_PUBLIC_THIRDWEB_PASSKEY_DOMAIN = '  MotusDAO.org  '
+    try {
+      assert.equal(getThirdwebPasskeyDomain(), 'motusdao.org')
     } finally {
       restoreEnv(snapshot)
     }

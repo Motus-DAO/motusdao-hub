@@ -38,6 +38,16 @@ extended into one Hub-wide authentication setup flow.
   plus a fresh OTP sent to the existing account's email. No user is linked or
   merged automatically by email.
 
+### Passkeys
+
+Leave `NEXT_PUBLIC_THIRDWEB_PASSKEY_DOMAIN` unset in production. Thirdweb then
+uses the browser hostname as the WebAuthn RP ID, which is required because the
+same Hub build is served from both `app.motusdao.org` and
+`academia.motusdao.org`. A fixed `app.motusdao.org` RP ID fails passkey creation
+on the Academia domain. Setting a parent domain such as `motusdao.org` can share
+passkeys across both subdomains, but invalidates passkeys created with a
+different RP ID, so treat that as a planned migration.
+
 ## API contract
 
 | Method | Route | Auth | Notes |
