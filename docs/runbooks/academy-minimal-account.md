@@ -5,7 +5,7 @@ extended into one Hub-wide authentication setup flow.
 
 ## What changed
 
-- Login uses WaaP/Human Tech first (including Safari) with the Thirdweb fallback.
+- Login uses Thirdweb first (email, Google or passkey) with Human Tech/WaaP kept as the alternate path for existing accounts.
 - After SIWE, the shared auth layer (`SiweSessionProvider`) looks for the
   `User` behind the signer. Existing users continue normally.
 - A wallet without a `User` gets **one blocking setup dialog** rendered globally

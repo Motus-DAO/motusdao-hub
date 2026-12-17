@@ -2,22 +2,29 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
+import { usePathname } from 'next/navigation'
 import { createPortal } from 'react-dom'
-import { ChevronDown, Globe, Loader2, Wallet, X } from 'lucide-react'
+import { Globe, Loader2, Wallet, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/lib/store'
 import { CTAButton } from '@/components/ui/CTAButton'
 import { GradientText } from '@/components/ui/GradientText'
-import { useWalletContext } from '@/lib/wallet/WalletContext'
+import { useWaaP } from '@/lib/contexts/WaaPProvider'
+import { useSiweSession } from '@/lib/auth/use-siwe-session'
+import { useWalletProvider } from '@/lib/wallet'
 import { useThirdwebFallback } from '@/lib/wallet/thirdweb-fallback-context'
 import { isThirdwebFallbackEnabled } from '@/lib/wallet/config'
+import { getLoginProviderOrder } from '@/lib/wallet/login-provider'
+import { useWalletContext } from '@/lib/wallet/WalletContext'
 import { resolveConnectRoute } from '@/lib/wallet/safari-connect-route'
 import { trackCta } from '@/lib/track-cta'
+
+const SESSION_AFTER_LOGIN_TIMEOUT_MS = 30_000
 
 export type MotusLoginModalProps = {
   isOpen: boolean
   onClose: () => void
-  /** Completes the pending login waiter after the provider finishes its flow. */
+  /** Completes the pending login waiter after the provider and SIWE finish. */
   onSuccess?: () => void
   /** For analytics (e.g. topbar, booking). */
   location?: string
@@ -35,14 +42,37 @@ export function MotusLoginModal({
   location = 'modal',
 }: MotusLoginModalProps) {
   const { theme } = useUIStore()
-  const { login: connectDirect, ready } = useWalletContext()
+  const { login: connectDirect, ready, configuredProvider, authenticated } = useWalletContext()
+  const { signIn, isSessionReady, sessionUserId, ensureAccount } = useSiweSession()
+  const { provider: walletProvider, isReady: walletProviderReady } = useWalletProvider()
+  const pathname = usePathname()
+  const waap = useWaaP()
   const thirdweb = useThirdwebFallback()
   const [loading, setLoading] = useState(false)
+  const [pendingAuth, setPendingAuth] = useState<'thirdweb' | 'waap' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [mounted, setMounted] = useState(false)
-  const [showOtherMethods, setShowOtherMethods] = useState(false)
 
   const thirdwebEnabled = isThirdwebFallbackEnabled() && thirdweb.enabled
+  const loginProviders = getLoginProviderOrder({
+    configuredProvider,
+    thirdwebEnabled: configuredProvider === 'thirdweb' ? true : thirdwebEnabled,
+  })
+  const primaryProvider = loginProviders[0]
+  const waapAvailable = loginProviders.includes('waap')
+  const primaryReady =
+    primaryProvider === 'thirdweb'
+      ? configuredProvider === 'thirdweb'
+        ? ready
+        : thirdwebEnabled
+      : waap.ready
+  const busy = loading || pendingAuth !== null
+  const providerReadyForAuth =
+    pendingAuth === 'thirdweb'
+      ? configuredProvider === 'thirdweb'
+        ? walletProviderReady && Boolean(walletProvider)
+        : thirdweb.isActive && Boolean(thirdweb.eip1193Provider)
+      : walletProviderReady && Boolean(walletProvider) && !thirdweb.isActive
 
   useEffect(() => {
     setMounted(true)
@@ -50,11 +80,68 @@ export function MotusLoginModal({
 
   useEffect(() => {
     if (isOpen) {
-      setShowOtherMethods(false)
       setError(null)
       setLoading(false)
+      setPendingAuth(null)
     }
   }, [isOpen])
+
+  useEffect(() => {
+    if (!pendingAuth) return
+
+    const timeout = window.setTimeout(() => {
+      setPendingAuth(null)
+      setLoading(false)
+      setError('No pudimos verificar tu sesión. Intenta de nuevo.')
+    }, SESSION_AFTER_LOGIN_TIMEOUT_MS)
+
+    return () => window.clearTimeout(timeout)
+  }, [pendingAuth])
+
+  useEffect(() => {
+    if (!pendingAuth || !authenticated || !providerReadyForAuth) return
+
+    setPendingAuth(null)
+    setLoading(true)
+
+    const finish = (ok: boolean) => {
+      setLoading(false)
+      if (!ok) {
+        setError(
+          'No pudimos verificar tu sesión con la wallet. Intenta de nuevo y acepta la solicitud.'
+        )
+        return
+      }
+      if (onSuccess) onSuccess()
+      else onClose()
+    }
+
+    // The emailed purchase link proves the mailbox and its claim endpoint
+    // creates/links the account itself. Do not pre-empt it with SIWE here.
+    if (pathname?.startsWith('/academia/activar')) {
+      finish(true)
+      return
+    }
+
+    if (isSessionReady) {
+      if (sessionUserId) finish(true)
+      else void ensureAccount().then(finish).catch(() => finish(false))
+      return
+    }
+
+    void signIn().then(finish).catch(() => finish(false))
+  }, [
+    pendingAuth,
+    authenticated,
+    providerReadyForAuth,
+    isSessionReady,
+    sessionUserId,
+    signIn,
+    ensureAccount,
+    pathname,
+    onSuccess,
+    onClose,
+  ])
 
   if (!isOpen || !mounted) return null
 
@@ -68,10 +155,13 @@ export function MotusLoginModal({
       'rounded-none border-[var(--matrix-border)] bg-black/90 shadow-[0_8px_24px_rgba(0,0,0,0.5),0_0_20px_rgba(0,255,65,0.1)]'
   )
 
-  const runConnect = async (target: 'waap' | 'thirdweb', choseAlternate: boolean) => {
+  const runConnect = async (target: 'waap' | 'thirdweb') => {
     setLoading(true)
     setError(null)
-    const route = resolveConnectRoute(target, choseAlternate)
+    const route = resolveConnectRoute(
+      target,
+      target === 'waap' && primaryProvider !== 'waap'
+    )
     trackCta('Inicia sesión', {
       location,
       connect_route: route,
@@ -80,18 +170,26 @@ export function MotusLoginModal({
 
     try {
       if (target === 'thirdweb') {
-        if (!thirdwebEnabled) {
-          throw new Error('Thirdweb no está disponible en este entorno.')
+        if (configuredProvider === 'thirdweb') {
+          await connectDirect()
+        } else {
+          if (!thirdwebEnabled) {
+            throw new Error('Thirdweb no está disponible en este entorno.')
+          }
+          await thirdweb.connectWithThirdweb()
         }
-        await thirdweb.connectWithThirdweb()
       } else {
-        await connectDirect()
+        if (!waapAvailable) {
+          throw new Error('Human Tech no está disponible en este entorno.')
+        }
+        if (thirdweb.isActive) {
+          await thirdweb.clearThirdwebFallback()
+        }
+        await waap.login()
       }
-      // Wait for the provider to finish its entire login flow before closing.
-      // Closing on the authenticated flag alone can race WaaP's email/consent
-      // step and leave the next SIWE signature request competing with it.
-      if (onSuccess) onSuccess()
-      else onClose()
+      // Keep the modal in charge of the follow-up SIWE so login finishes as
+      // one flow instead of closing and asking for another click.
+      setPendingAuth(target)
     } catch (err) {
       if (isCancelledLogin(err)) {
         onClose()
@@ -113,13 +211,14 @@ export function MotusLoginModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="motus-login-title"
-      onClick={onClose}
+      onClick={busy ? undefined : onClose}
     >
       <div className={glassCard} onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-xl p-2 transition-colors hover:bg-foreground/10"
+          disabled={busy}
+          className="absolute right-4 top-4 rounded-xl p-2 transition-colors hover:bg-foreground/10 disabled:opacity-40"
           aria-label="Cerrar"
         >
           <X className="h-5 w-5" />
@@ -145,43 +244,34 @@ export function MotusLoginModal({
             type="button"
             size="lg"
             className="w-full gap-2"
-            disabled={!ready || loading}
-            onClick={() => void runConnect('waap', false)}
+            disabled={!primaryReady || busy}
+            onClick={() => void runConnect(primaryProvider)}
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
-            {loading ? 'Abriendo…' : 'Continuar'}
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : primaryProvider === 'thirdweb' ? (
+              <Wallet className="h-4 w-4" />
+            ) : (
+              <Globe className="h-4 w-4" />
+            )}
+            {busy ? (pendingAuth ? 'Verificando…' : 'Abriendo…') : 'Continuar'}
           </CTAButton>
 
-          {thirdwebEnabled ? (
-            <button
-              type="button"
-              onClick={() => setShowOtherMethods((value) => !value)}
-              aria-expanded={showOtherMethods}
-              className="flex w-full items-center justify-center gap-1.5 py-1 text-sm text-mauve-300 underline-offset-2 hover:text-mauve-200 hover:underline"
-            >
-              {showOtherMethods ? 'Ocultar otros métodos' : 'Ver otros métodos'}
-              <ChevronDown
-                className={cn(
-                  'h-4 w-4 transition-transform',
-                  showOtherMethods && 'rotate-180'
-                )}
-                aria-hidden
-              />
-            </button>
+          {primaryProvider === 'thirdweb' ? (
+            <p className="text-center text-xs text-muted-foreground">
+              Con Google, correo o passkey.
+            </p>
           ) : null}
 
-          {thirdwebEnabled && showOtherMethods ? (
-            <div className="space-y-2 rounded-2xl border border-border/60 bg-foreground/5 p-3">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void runConnect('thirdweb', true)}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
-              >
-                <Wallet className="h-4 w-4 shrink-0 text-mauve-300" />
-                Continuar con Thirdweb
-              </button>
-            </div>
+          {loginProviders.length > 1 ? (
+            <button
+              type="button"
+              disabled={busy || !waap.ready}
+              onClick={() => void runConnect('waap')}
+              className="flex w-full items-center justify-center gap-1.5 py-1 text-sm text-mauve-300 underline-offset-2 hover:text-mauve-200 hover:underline disabled:opacity-40"
+            >
+              Ya tengo cuenta con Human Tech
+            </button>
           ) : null}
         </div>
       </div>

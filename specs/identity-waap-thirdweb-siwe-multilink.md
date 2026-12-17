@@ -21,7 +21,7 @@
 
 ## 1. One-liner
 
-**Human / embed WaaP** remains the primary connect path; **Thirdweb Connect** is the **fallback** when WaaP is unavailable or the user chooses “otra wallet”; **SIWE** is the only server trust boundary. Product identity is **`userId`**, with **multiple EOAs linkadas** por cuenta (estilo siwe-django), sin usar smart wallets in-house como clave de identidad.
+**Thirdweb Connect** is the primary login choice when available (server-verified email + passkey); **Human / embed WaaP** remains available for existing accounts and as an alternate connect path; **SIWE** is the only server trust boundary. Product identity is **`userId`**, with **multiple EOAs linkadas** por cuenta (estilo siwe-django), sin usar smart wallets in-house como clave de identidad.
 
 ---
 

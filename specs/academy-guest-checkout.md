@@ -28,8 +28,8 @@
 ## 3. Auth / SIWE / WaaP
 
 - **Mi cuenta:** `/academia/mi-cuenta` abre directamente el `MotusLoginModal` si no hay sesión.
-- **Modal:** botón principal “Continuar” (antes “Continuar con Human Tech”); Thirdweb sigue como alternativa en “Ver otros métodos”.
-- **SIWE:** la compra de invitado no firma nada. El claim firma una sola vez; en `/academia/activar` se omite el auto `AccountSetupDialog` para no duplicar verificación OTP. La UI existente de login/account setup sigue intacta para el resto del Hub.
+- **Modal:** botón principal “Continuar” con Thirdweb (correo, Google o passkey). Human Tech/WaaP queda visible como “Ya tengo cuenta con Human Tech” para las cuentas existentes. El modal completa SIWE después de conectar, excepto en `/academia/activar`, donde el claim maneja la sesión.
+- **SIWE:** la compra de invitado no firma nada. El claim firma una sola vez; en `/academia/activar` se omite el auto `AccountSetupDialog` para no duplicar verificación OTP. En el resto del Hub, el modal de login completa SIWE después de conectar (Thirdweb principal; Human Tech/WaaP alterno).
 - **WaaP:** inicialización con la forma oficial: `environment: 'production'`, `config.authenticationMethods`, `allowedSocials`, `styles.darkMode`, `showSecured`, `project.name/entryTitle`, `termsOfServiceUrl`/`privacyPolicyUrl`, `logo` como data URL base64 (se carga `/logo.svg` y se convierte en cliente). `wallet` solo se ofrece si hay WalletConnect project id.
 - **CSS:** `#waap-wallet-iframe-container` mantiene el shell oficial full-viewport (`width/height: 100%`), y el wrapper/iframe quedan libres del `max-width: 100%` global. No se añaden transforms, filters, backdrop-filter ni opacity < 1 a ancestros del iframe (evita CAPTCHA IOV2). El JS existente sigue liberando pointer-events solo cuando el modal no está en uso.
 
