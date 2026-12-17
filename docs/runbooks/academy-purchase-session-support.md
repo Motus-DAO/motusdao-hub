@@ -89,6 +89,28 @@ solo si la sesión está `complete`; el webhook/`confirm-checkout` marca el pedi
 como `paid`, registra un pago de `0` y crea la inscripción, sin convertir el curso
 en gratuito ni pedir un segundo cobro.
 
+### Probar con un cupón del 100% (local y producción)
+
+Stripe separa los cupones y promotion codes por modo: un código creado en
+**Test** no existe en **Live** y Checkout lo marca como inválido. Local usa la
+llave `sk_test_`; Vercel Production usa la llave live. Además, Checkout acepta
+el **promotion code** de cliente, no el ID interno del cupón.
+
+Para crear un código desechable desde el Hub:
+
+```bash
+# Local / Stripe Test
+npx tsx --env-file=.env.local scripts/create-academy-test-coupon.ts
+
+# Producción / Stripe Live (la llave live debe estar en un env temporal)
+npx tsx --env-file=.env.production.local scripts/create-academy-test-coupon.ts --confirm-live
+```
+
+El helper crea un cupón de 100% (`duration: once`) y un promotion code de un
+solo uso que vence en 24 horas. No imprime ni guarda llaves. No pegues la llave
+live en el chat ni en el repositorio; borra el archivo temporal después de usarlo
+y elimina el cupón/código en Stripe al terminar la prueba.
+
 ## 4. Dónde ver quién pagó (admin)
 
 - **Dashboard `/admin`** → tarjeta **Pagos de Academia**: personas que pagaron, compras/accesos,
