@@ -349,7 +349,7 @@ export function LessonPlayer({
   const courseSlug = resolveRouteBlockSlug(rawCourseSlug)
   const router = useRouter()
   const { login, authenticated, ready } = useWallet()
-  const { sessionState, signing, signError, signIn, isSessionReady } = useSiweSession()
+  const { sessionState, signing, signError, signIn, ensureAccount } = useSiweSession()
 
   const [course, setCourse] = useState<PublicCourse | null>(() => findCachedCourseBySlug(courseSlug))
   const [lessonData, setLessonData] = useState<GatedLessonResponse | null>(null)
@@ -505,6 +505,12 @@ export function LessonPlayer({
       session = await fetchAppSession()
     }
 
+    if (!session.userId) {
+      const completed = await ensureAccount()
+      if (!completed) return null
+      session = await fetchAppSession()
+    }
+
     if (!session.userId) return null
     setUserId(session.userId)
     return session.userId
@@ -518,13 +524,6 @@ export function LessonPlayer({
     try {
       const activeUserId = userId || (await ensureSession())
       if (!activeUserId) {
-        const currentSession = await fetchAppSession()
-        if (currentSession.authenticated && !currentSession.userId) {
-          // A verified wallet without a User completes its minimal account on
-          // the course page instead of looping on a login prompt.
-          router.push(`/academia/${course.slug}`)
-          return
-        }
         setActionError('Inicia sesión para inscribirte al curso.')
         return
       }

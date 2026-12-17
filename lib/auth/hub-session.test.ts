@@ -8,6 +8,7 @@ import {
   resolveEnrollSessionGate,
   resolveProfileAccessGate,
   resolveProfileSessionAccess,
+  resolveSignedSessionAction,
   runHubSessionBootstrap,
   sessionBelongsToWallet,
   shouldBootstrapHubSession,
@@ -127,7 +128,7 @@ describe('Hub session + /perfil auth', () => {
       profileLoadErrorMessage(kind).includes('Completar Registro'),
       false
     )
-    assert.match(profileLoadErrorMessage(kind), /misma wallet/i)
+    assert.match(profileLoadErrorMessage(kind), /configurar tu cuenta/i)
     assert.doesNotMatch(profileLoadErrorMessage(kind), /0xd0563/i)
 
     const rebind = decideOnboardingIdentity({
@@ -217,10 +218,16 @@ describe('Hub session + /perfil auth', () => {
     )
     assert.equal(resolveEnrollSessionGate(null), 'missing')
 
-    assert.match(ENROLL_SESSION_COPY.unlinked, /no está vinculada a una cuenta/i)
-    assert.match(ENROLL_SESSION_COPY.unlinked, /mismo método/i)
+    assert.match(ENROLL_SESSION_COPY.unlinked, /configuración de la cuenta/i)
     assert.doesNotMatch(ENROLL_SESSION_COPY.unlinked, /firmar de nuevo/i)
     assert.match(ENROLL_SESSION_COPY.missing, /cookies/i)
+  })
+
+  it('Post-SIWE outcome continues checkout, opens setup, or reports a lost session', () => {
+    assert.equal(resolveSignedSessionAction({ authenticated: true, userId: 'user_1' }), 'ready')
+    assert.equal(resolveSignedSessionAction({ authenticated: true, userId: null }), 'complete_account')
+    assert.equal(resolveSignedSessionAction({ authenticated: false, userId: null }), 'missing_session')
+    assert.equal(resolveSignedSessionAction(null), 'missing_session')
   })
 
   it('Signing in progress stays on signature gate, not Cargando perfil', () => {

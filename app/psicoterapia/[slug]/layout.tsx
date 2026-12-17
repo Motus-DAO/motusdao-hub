@@ -27,7 +27,13 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
       ...PUBLIC_PSM_WHERE,
       psm: { is: { slug } },
     },
-    include: { profile: true, psm: true, psmMatches: { where: { status: 'active' } } },
+    include: {
+        profile: true,
+        psm: true,
+        psmMatches: { where: { status: 'active' } },
+        passportPreference: true,
+        passportAwards: { include: { badge: true }, orderBy: { awardedAt: 'desc' } },
+      },
   })
 
   if (!user?.profile || !user.psm) {
@@ -67,7 +73,13 @@ export default async function TherapistProfileLayout({ children, params }: Layou
       ...PUBLIC_PSM_WHERE,
       psm: { is: { slug } },
     },
-    include: { profile: true, psm: true, psmMatches: { where: { status: 'active' } } },
+    include: {
+        profile: true,
+        psm: true,
+        psmMatches: { where: { status: 'active' } },
+        passportPreference: true,
+        passportAwards: { include: { badge: true }, orderBy: { awardedAt: 'desc' } },
+      },
   })
 
   let jsonLd = null

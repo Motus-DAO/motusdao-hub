@@ -1,5 +1,4 @@
 import type { PublicPsmProfile } from '@/lib/psm/public-profile'
-import { LATAM_CRISIS_RESOURCES } from '@/lib/crisis-resources'
 import { PLATFORM_SESSION_PRICE_USD, SITE_URL } from '@/lib/constants'
 
 export function TherapistJsonLd({ profile }: { profile: PublicPsmProfile }) {
@@ -41,6 +40,15 @@ export function TherapistJsonLd({ profile }: { profile: PublicPsmProfile }) {
         }
       : {}),
     url: `${SITE_URL}/psicoterapia/${profile.slug}`,
+    ...(profile.motusName
+      ? {
+          identifier: {
+            '@type': 'PropertyValue',
+            propertyID: 'Motus Name Service',
+            value: profile.motusName,
+          },
+        }
+      : {}),
   }
 
   return (

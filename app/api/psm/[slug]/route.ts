@@ -25,6 +25,8 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
         profile: true,
         psm: true,
         psmMatches: { where: { status: 'active' } },
+        passportPreference: true,
+        passportAwards: { include: { badge: true }, orderBy: { awardedAt: 'desc' } },
       },
     })
 

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MINIMAL_ACCOUNT_PROFILE_DEFAULTS } from '@/lib/auth/minimal-account-defaults'
 
 export const ACADEMY_ACCOUNT_NAME_MAX_LENGTH = 120
 
@@ -71,14 +72,8 @@ export function isValidAcademyAvatarStoragePath(storagePath: string, eoaAddress:
   return /^[^/]+\/avatar\.(?:jpe?g|png|webp|gif)$/i.test(storagePath)
 }
 
-/** Required Profile columns for a first Academy-only name/avatar save, matching the existing backfill placeholders. */
-export const ACADEMY_MINIMAL_PROFILE_DEFAULTS = {
-  telefono: '',
-  fechaNacimiento: new Date('1990-01-01T00:00:00.000Z'),
-  ciudad: '',
-  pais: '',
-  language: 'es',
-} as const
+/** Required Profile columns when a minimal account/profile is created. */
+export const ACADEMY_MINIMAL_PROFILE_DEFAULTS = MINIMAL_ACCOUNT_PROFILE_DEFAULTS
 
 type AmountValue = { toString(): string } | string | number
 
@@ -116,12 +111,21 @@ export type AcademyAccountPurchase = {
   receiptAvailable: boolean
 }
 
+export type AcademyAccountWallet = {
+  id: string
+  address: string
+  label: string | null
+  isPrimary: boolean
+}
+
 export type AcademyAccountPayload = {
   account: {
     email: string
     name: string | null
     avatarUrl: string | null
   }
+  wallets: AcademyAccountWallet[]
+  sessionEoa: string | null
   purchases: AcademyAccountPurchase[]
 }
 
@@ -129,6 +133,8 @@ export function buildAcademyAccountPayload(input: {
   email: string
   profile: AcademyAccountProfile | null | undefined
   orders: AcademyAccountOrderInput[]
+  wallets?: AcademyAccountWallet[]
+  sessionEoa?: string | null
 }): AcademyAccountPayload {
   return {
     account: {
@@ -136,6 +142,13 @@ export function buildAcademyAccountPayload(input: {
       name: getAcademyDisplayName(input.profile),
       avatarUrl: input.profile?.avatarUrl ?? null,
     },
+    wallets: (input.wallets ?? []).map((wallet) => ({
+      id: wallet.id,
+      address: wallet.address,
+      label: wallet.label,
+      isPrimary: wallet.isPrimary,
+    })),
+    sessionEoa: input.sessionEoa ?? null,
     purchases: input.orders.map((order) => {
       const confirmedPayment = order.payments.find((payment) => payment.status === 'confirmed')
       return {

@@ -20,8 +20,9 @@ stay in the Hub. The Hub also still serves `/academia/*` directly for old links.
 - `/academia` — public individual-course catalog (route blocks hidden from the
   sales catalog; the old `#mis-cursos` anchor redirects to the dedicated page).
 - `/academia/mis-cursos` — authenticated learner dashboard: purchased courses,
-  progress, next lesson and membership controls. It also keeps previously
-  purchased route-block courses accessible to their existing buyers.
+  progress, next lesson, Motus Passport shelf and membership controls. It also
+  keeps previously purchased route-block courses accessible to their existing
+  buyers.
 - `/academia/[courseId]` — public course detail, price, curriculum, buy/login.
 - `/academia/[courseId]/leccion/[lessonSlug]` — private player/progress.
 - `/academia/biblioteca` — in-app iframe of the existing metaverse library map
@@ -29,16 +30,17 @@ stay in the Hub. The Hub also still serves `/academia/*` directly for old links.
 - `/academia/metaverso` — in-app iframe of the Academy metaverse world
   (`~/motusdao/academy.wam`), with an option to open it in a new tab.
 - `/academia/mi-cuenta` — authenticated account surface: profile photo, editable
-  name, account email, appearance preferences, purchase history/receipts and
-  logout. It reuses `User`, `Profile`, session auth and existing order/payment
-  rows; it never exposes wallets, MNS, clinical data, professional onboarding or
-  Web3 settings.
+  name, account email, appearance preferences, a read-only list of linked wallet
+  addresses, purchase history/receipts and logout. It reuses `User`, `Profile`,
+  session auth, linked-wallet rows and existing order/payment rows; it never
+  exposes wallet signing/linking controls, MNS, clinical data, professional
+  onboarding or Web3 settings.
 - `/academia/ia-para-psicologos` — legacy public course route (kept).
 - Legacy route-block slugs resolve through `lib/academy/route-blocks.ts` and
   remain accessible by direct link for previous buyers.
 
 Academia renders its own shell (`components/academy/AcademyShell.tsx`): brand,
-a collapsible sidebar (burger toggle) with Mis cursos, Catálogo, Biblioteca,
+a collapsible sidebar (burger toggle) with Catálogo, Mis cursos, Biblioteca,
 Metaverso and Perfil, plus login/logout and the legal footer. Mis cursos is a
 dedicated route (`/academia/mis-cursos`) rather than an accordion inside the
 catalog; Catálogo stays a discovery-only page. Biblioteca opens the existing library map at
@@ -58,8 +60,9 @@ proxy `/api/*` wholesale.
 - `POST /api/auth/verify`
 - `GET /api/auth/me`
 - `POST /api/auth/logout`
-- `POST /api/auth/academy-account`
-- `POST /api/auth/academy-account/challenge`
+- `GET /api/auth/academy-account` — provider-email evidence and existing-account status for the current unlinked session.
+- `POST /api/auth/academy-account` — shared minimal-account setup used by the global auth dialog (legacy route name kept for rewrite compatibility). Default create creates `User` + minimal `Profile` + primary `LinkedWallet` + `ConsentRecord`; `mode=link` adds the verified signer to an existing active account.
+- `POST /api/auth/academy-account/challenge` — email-code challenge for the same shared setup flow (`mode=create` default, `mode=link` for a separate link-code namespace).
 
 ### Catalog, enrollment and progress
 
@@ -70,6 +73,8 @@ proxy `/api/*` wholesale.
 - `POST /api/academy/lessons/[lessonId]/complete`
 - `POST /api/academy/enrollments/[enrollmentId]/progress`
 - `GET|POST /api/enrollments`
+- `GET|PATCH /api/passport/me` — session-scoped Motus Passport collection and
+  privacy preference; landing allowlist exposes this exact path only.
 - `GET|PATCH /api/academy/account` — session-scoped account name and safe
   purchase/receipt summary for `/academia/mi-cuenta`.
 - `POST /api/academy/account/avatar` — session-scoped avatar upload through the
@@ -108,6 +113,7 @@ modified by this Hub slice):
     { "source": "/api/auth/:path*", "destination": "https://app.motusdao.org/api/auth/:path*" },
     { "source": "/api/courses", "destination": "https://app.motusdao.org/api/courses" },
     { "source": "/api/academy/:path*", "destination": "https://app.motusdao.org/api/academy/:path*" },
+    { "source": "/api/passport/me", "destination": "https://app.motusdao.org/api/passport/me" },
     { "source": "/api/enrollments", "destination": "https://app.motusdao.org/api/enrollments" },
     { "source": "/api/fx/:path*", "destination": "https://app.motusdao.org/api/fx/:path*" },
     { "source": "/api/stripe/:path*", "destination": "https://app.motusdao.org/api/stripe/:path*" }

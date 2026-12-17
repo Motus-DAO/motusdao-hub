@@ -96,13 +96,24 @@ export function resolveEnrollSessionGate(
   return 'ready'
 }
 
+/** Result of a successful SIWE: normal access, minimal account setup, or a lost cookie. */
+export type SignedSessionAction = 'ready' | 'complete_account' | 'missing_session'
+
+export function resolveSignedSessionAction(
+  session: { authenticated: boolean; userId: string | null } | null | undefined
+): SignedSessionAction {
+  if (!session?.authenticated) return 'missing_session'
+  if (!session.userId) return 'complete_account'
+  return 'ready'
+}
+
 /** Locked ES copy for the two dead-end states above (no "firma de nuevo" loops). */
 export const ENROLL_SESSION_COPY: Record<
   Exclude<EnrollSessionGate, 'ready'>,
   string
 > = {
   unlinked:
-    'Verificamos tu wallet, pero no está vinculada a una cuenta de MotusDAO. Entra con la misma wallet o el mismo método (Human/correo, Google o wallet externa) con el que te registraste y vuelve a intentar.',
+    'Tu sesión necesita completar la configuración de la cuenta para continuar. Vuelve a intentarlo.',
   missing:
     'Firmaste tu wallet, pero el navegador no guardó la sesión. Activa las cookies (o evita el modo privado) y vuelve a firmar.',
 }
@@ -143,7 +154,7 @@ export function profileLoadErrorMessage(kind: ProfileLoadErrorKind): string {
     case 'not_found':
       return 'Perfil no encontrado. Por favor completa el registro primero.'
     case 'unlinked':
-      return 'Tu wallet está conectada, pero no está vinculada a un perfil de MotusDAO. Usa la misma wallet con la que te registraste.'
+      return 'Estamos terminando de configurar tu cuenta. Intenta de nuevo en unos segundos.'
     case 'unauthorized':
       return 'Necesitas verificar tu sesión para ver el perfil.'
     case 'forbidden':

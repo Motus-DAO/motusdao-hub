@@ -1,5 +1,8 @@
 import type Stripe from 'stripe'
-import { getSubscriptionCurrentPeriodEnd } from '@/lib/academy/stripe-api-helpers'
+import {
+  getSubscriptionCurrentPeriodEnd,
+  isCompletedZeroTotalCheckout,
+} from '@/lib/academy/stripe-api-helpers'
 import { normalizeBillingInterval } from '@/lib/academy/enrollment-access'
 import { fulfillStripeCourseCheckout } from '@/lib/academy/stripe-fulfillment'
 import { getStripeClient } from '@/lib/stripe'
@@ -52,7 +55,7 @@ export async function stripeSessionToFulfillmentParams(session: Stripe.Checkout.
     }
   }
 
-  if (session.payment_status !== 'paid') {
+  if (session.payment_status !== 'paid' && !isCompletedZeroTotalCheckout(session)) {
     throw new Error('Payment not completed')
   }
 

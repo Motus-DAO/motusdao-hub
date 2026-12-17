@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireSelfOrAdmin } from '@/lib/auth/guards'
 import { handleAuthError } from '@/lib/auth/session'
 import { buildEnrollmentProgressSnapshot } from '@/lib/academy/progress-server'
+import { awardPassportForUser } from '@/lib/passport/award'
 
 type RouteParams = { params: Promise<{ enrollmentId: string }> }
 
@@ -38,6 +39,14 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
           updatedAt: new Date(),
         },
       })
+    }
+
+    if (snapshot.completed) {
+      try {
+        await awardPassportForUser(enrollment.userId)
+      } catch (awardError) {
+        console.error('[passport] award evaluation failed:', awardError)
+      }
     }
 
     return NextResponse.json({

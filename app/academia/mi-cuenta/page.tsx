@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Camera, LogOut, X } from 'lucide-react'
+import { Camera, LogOut, Wallet, X } from 'lucide-react'
 import { CTAButton } from '@/components/ui/CTAButton'
 import { GlassCard } from '@/components/ui/GlassCard'
 import { GradientText } from '@/components/ui/GradientText'
@@ -19,6 +19,13 @@ type AcademyAccountSummary = {
   email: string
   name: string | null
   avatarUrl: string | null
+}
+
+type AcademyWallet = {
+  id: string
+  address: string
+  label: string | null
+  isPrimary: boolean
 }
 
 type AcademyPurchase = {
@@ -39,6 +46,8 @@ type AcademyPurchase = {
 
 type AcademyAccountPayload = {
   account: AcademyAccountSummary
+  wallets: AcademyWallet[]
+  sessionEoa: string | null
   purchases: AcademyPurchase[]
 }
 
@@ -75,6 +84,29 @@ function formatMoney(amount: string, currency: string): string {
   }
 }
 
+function WalletBadge({
+  children,
+  tone = 'default',
+}: {
+  children: ReactNode
+  tone?: 'default' | 'primary' | 'current'
+}) {
+  return (
+    <span
+      className={cn(
+        'rounded-full border px-2 py-0.5 text-[10px] font-medium',
+        tone === 'current'
+          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          : tone === 'primary'
+            ? 'border-primary/30 bg-primary/10 text-foreground'
+            : 'border-border bg-foreground/5 text-muted-foreground'
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
 function AccountFrame({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
@@ -88,7 +120,8 @@ function AccountFrame({ children }: { children: ReactNode }) {
 
 export default function AcademyAccountPage() {
   const { ready, authenticated, login, logout } = useWallet()
-  const { sessionState, signing, signError, signIn, isSessionReady } = useSiweSession()
+  const { sessionState, signing, signError, signIn, isSessionReady, sessionUserId } =
+    useSiweSession()
   const { theme, setTheme } = useUIStore()
 
   const [account, setAccount] = useState<AcademyAccountPayload | null>(null)
@@ -146,7 +179,7 @@ export default function AcademyAccountPage() {
 
   useEffect(() => {
     if (isSessionReady) void loadAccount()
-  }, [isSessionReady, loadAccount])
+  }, [isSessionReady, loadAccount, sessionUserId])
 
   const logoutAndGoHome = async () => {
     await logoutAppSession().catch(() => undefined)
@@ -309,10 +342,13 @@ export default function AcademyAccountPage() {
       <AccountFrame>
         <GlassCard className="p-6 sm:p-8">
           <p className="text-sm text-muted-foreground sm:text-base">
-            Tu cuenta de Academia aún no está vinculada a esta sesión. Si ya compraste un curso,
-            entra con el método original. Si es tu primera vez, crea tu cuenta durante la compra.
+            No pudimos cargar tu cuenta de Academia. Intenta de nuevo; si el problema
+            continúa, inicia sesión con otra cuenta.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
+            <CTAButton type="button" onClick={() => void loadAccount()}>
+              Reintentar
+            </CTAButton>
             <CTAButton
               type="button"
               variant="secondary"
@@ -352,6 +388,7 @@ export default function AcademyAccountPage() {
       : account.account.avatarUrl
     : null
   const nameChanged = name.trim() !== (account.account.name ?? '')
+  const wallets = account.wallets ?? []
 
   return (
     <>
@@ -462,6 +499,59 @@ export default function AcademyAccountPage() {
                   </CTAButton>
                 </div>
               </form>
+
+              <div className="mt-6 border-t border-border pt-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="flex items-center gap-2 font-heading text-base font-semibold text-foreground">
+                      <Wallet className="h-4 w-4 text-muted-foreground" aria-hidden />
+                      Wallets conectadas
+                    </h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Direcciones que pueden iniciar sesión en esta cuenta.
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground">
+                    {wallets.length}
+                  </span>
+                </div>
+
+                {wallets.length === 0 ? (
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    No hay wallets conectadas a esta cuenta.
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {wallets.map((wallet) => {
+                      const isCurrent = Boolean(
+                        account.sessionEoa &&
+                          wallet.address.toLowerCase() === account.sessionEoa.toLowerCase()
+                      )
+                      return (
+                        <li
+                          key={wallet.id}
+                          className="rounded-xl border border-border bg-background/40 px-3 py-2.5"
+                        >
+                          <p className="break-all font-mono text-[11px] leading-5 text-foreground sm:text-xs">
+                            {wallet.address}
+                          </p>
+                          {wallet.isPrimary || isCurrent || wallet.label ? (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              {wallet.isPrimary ? (
+                                <WalletBadge tone="primary">Principal</WalletBadge>
+                              ) : null}
+                              {isCurrent ? (
+                                <WalletBadge tone="current">Sesión actual</WalletBadge>
+                              ) : null}
+                              {wallet.label ? <WalletBadge>{wallet.label}</WalletBadge> : null}
+                            </div>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
             </div>
           </div>
         </GlassCard>

@@ -8,9 +8,14 @@ import {
   requireSession,
 } from '@/lib/auth/session'
 import { assertAllowedMutationOrigin } from '@/lib/auth/allowed-origins'
-import { requestAcademyEmailCode } from '@/lib/auth/academy-account'
+import { AuthError } from '@/lib/auth/errors'
+import {
+  requestAccountLinkEmailCode,
+  requestMinimalAccountEmailCode,
+} from '@/lib/auth/account-setup'
 
 const challengeSchema = z.object({
+  mode: z.enum(['create', 'link']).optional(),
   email: z.string().email(),
 })
 
@@ -20,7 +25,22 @@ export async function POST(request: NextRequest) {
     const session = await requireSession(request)
     const body = challengeSchema.parse(await request.json())
 
-    const result = await requestAcademyEmailCode({
+    if (body.mode === 'link') {
+      if (session.userId) {
+        throw new AuthError(
+          409,
+          'Tu sesión ya tiene una cuenta.',
+          'ACCOUNT_ALREADY_LINKED'
+        )
+      }
+      await requestAccountLinkEmailCode({
+        address: session.eoaAddress,
+        email: body.email,
+      })
+      return NextResponse.json({ success: true, sent: true, mode: 'link' })
+    }
+
+    const result = await requestMinimalAccountEmailCode({
       address: session.eoaAddress,
       email: body.email,
     })
@@ -52,7 +72,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.error('[auth/academy-account/challenge] Error:', error)
+    console.error('[auth/account-setup/challenge] Error:', error)
     return NextResponse.json(
       { error: 'No se pudo enviar el código de verificación.' },
       { status: 500 }

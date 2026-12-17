@@ -1,4 +1,4 @@
-import type { PSMProfile, Profile, User } from '@prisma/client'
+import type { PassportAward, PassportBadge, PassportPreference, PSMProfile, Profile, User } from '@prisma/client'
 import { createSignedPsmIntroVideoUrl } from '@/lib/storage'
 import { isStorageMediaRef, fromStorageRef } from '@/lib/academy/media'
 import {
@@ -14,10 +14,15 @@ import {
 import { asStringArray } from '@/lib/prisma-json'
 import { computeReputationSummary } from '@/lib/psm/reputation'
 import { paymentMethodsFromPsm, type PaymentMethods } from '@/lib/psm/payment-methods'
+import { formatMotusName } from '@/lib/mns-utils'
+import { buildPublicPassport } from '@/lib/passport/public'
+import type { PublicPassport } from '@/lib/passport/types'
 
 export type PsmWithProfile = User & {
   profile: Profile | null
   psm: PSMProfile | null
+  passportPreference?: Pick<PassportPreference, 'publicBadges'> | null
+  passportAwards?: Array<PassportAward & { badge: PassportBadge }>
 }
 
 export type PublicPsmProfile = {
@@ -59,6 +64,8 @@ export type PublicPsmProfile = {
   capacityAvailable: number
   cardPaymentsEnabled: boolean
   paymentMethods: PaymentMethods
+  motusName: string | null
+  passport: PublicPassport
 }
 
 export const PUBLIC_PSM_WHERE = {
@@ -185,6 +192,11 @@ export async function buildPublicPsmProfile(
     paymentMethods: paymentMethodsFromPsm({
       stripeChargesEnabled: psm.stripeChargesEnabled,
       speiClabe: psm.speiClabe,
+    }),
+    motusName: formatMotusName(user.motusName),
+    passport: buildPublicPassport({
+      publicBadges: user.passportPreference?.publicBadges === true,
+      awards: user.passportAwards ?? [],
     }),
   }
 }

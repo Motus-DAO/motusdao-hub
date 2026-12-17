@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchAppSession } from '@/lib/auth/client'
+import { useSiweSession } from '@/lib/auth/use-siwe-session'
 import type { CourseCurrency } from '@/lib/academy/course-pricing'
 import { isPublicCatalogCourse } from '@/lib/academy/public-catalog'
 import {
@@ -15,6 +16,7 @@ import { sortRouteBlockCourses } from '@/lib/academy/route-blocks'
 const DISPLAY_CURRENCY_KEY = 'academy-display-currency'
 
 export function useAcademyData() {
+  const { isSessionReady, sessionUserId } = useSiweSession()
   const [courses, setCourses] = useState<PublicCourse[]>([])
   const [enrollmentsByCourseId, setEnrollmentsByCourseId] = useState<Map<string, EnrollmentSummary>>(
     () => new Map()
@@ -83,6 +85,13 @@ export function useAcademyData() {
     const controller = new AbortController()
     setEnrollmentsResolved(false)
 
+    if (!isSessionReady) {
+      setCurrentUserId(null)
+      setEnrollmentsByCourseId(new Map())
+      setEnrollmentsResolved(true)
+      return () => controller.abort()
+    }
+
     fetchAppSession()
       .then((session) => {
         if (controller.signal.aborted) return []
@@ -113,7 +122,7 @@ export function useAcademyData() {
       })
 
     return () => controller.abort()
-  }, [reloadKey])
+  }, [isSessionReady, reloadKey, sessionUserId])
 
   const catalogCourses = useMemo(
     () => sortRouteBlockCourses(courses.filter(isPublicCatalogCourse)),

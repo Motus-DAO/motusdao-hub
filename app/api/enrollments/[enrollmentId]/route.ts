@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireSelfOrAdmin } from '@/lib/auth/guards'
 import { handleAuthError } from '@/lib/auth/session'
+import { awardPassportForUser } from '@/lib/passport/award'
 
 const patchSchema = z.object({
   userId: z.string().min(1),
@@ -39,6 +40,14 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         updatedAt: new Date(),
       },
     })
+
+    if (body.completed) {
+      try {
+        await awardPassportForUser(existing.userId)
+      } catch (awardError) {
+        console.error('[passport] award evaluation failed:', awardError)
+      }
+    }
 
     return NextResponse.json({ success: true, enrollment })
   } catch (error) {

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { assertAuthenticatedUser } from '@/lib/auth/guards'
 import { handleAuthError, requireSession } from '@/lib/auth/session'
 import { getStripeClient, isStripeConfigured } from '@/lib/stripe'
+import { isCompletedZeroTotalCheckout } from '@/lib/academy/stripe-api-helpers'
 
 const statusSchema = z.object({
   sessionId: z.string().min(1),
@@ -56,7 +57,10 @@ export async function GET(request: NextRequest) {
     }
 
     const paid =
-      checkoutSession.payment_status === 'paid' || orderStatus === 'paid' || Boolean(enrollment)
+      checkoutSession.payment_status === 'paid' ||
+      isCompletedZeroTotalCheckout(checkoutSession) ||
+      orderStatus === 'paid' ||
+      Boolean(enrollment)
 
     return NextResponse.json({
       sessionId,

@@ -1,5 +1,21 @@
 import type Stripe from 'stripe'
 
+/**
+ * A 100% coupon checkout is completed by Stripe with `no_payment_required` and
+ * a zero total. It is a valid completed order, not a failed/unpaid payment.
+ * Require Stripe's completed session state so an open zero-total session cannot
+ * unlock a course before the buyer finishes checkout.
+ */
+export function isCompletedZeroTotalCheckout(
+  session: Pick<Stripe.Checkout.Session, 'payment_status' | 'amount_total' | 'status'>
+): boolean {
+  return (
+    session.payment_status === 'no_payment_required' &&
+    session.amount_total === 0 &&
+    session.status === 'complete'
+  )
+}
+
 /** Dahlia API: billing period end lives on subscription items; legacy APIs use the subscription root. */
 export function getSubscriptionCurrentPeriodEnd(subscription: Stripe.Subscription): Date {
   const legacy = (subscription as Stripe.Subscription & { current_period_end?: number }).current_period_end

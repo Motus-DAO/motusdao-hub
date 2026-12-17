@@ -23,7 +23,7 @@ import {
   AlertTriangle,
 } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useUIStore } from '@/lib/store'
 import { useWallet, useWallets, getWaapAuthEmail } from '@/lib/wallet'
 import { useSmartAccount } from '@/lib/contexts/ZeroDevSmartWalletProvider'
@@ -135,6 +135,7 @@ export default function PerfilPage() {
   const {
     sessionState,
     isSessionReady,
+    sessionUserId,
     signing: isSigningSession,
     refresh: refreshSession,
     signIn: signInSiwe,
@@ -172,6 +173,8 @@ export default function PerfilPage() {
     avatarUrl: ''
   })
   const [userData, setUserData] = useState<UserData | null>(null)
+  const userDataRef = useRef<UserData | null>(null)
+  userDataRef.current = userData
   
   interface UserMatchHistoryItem {
     id: string
@@ -374,7 +377,7 @@ export default function PerfilPage() {
           if (cancelled) return
           const body = (await response.json().catch(() => ({}))) as { code?: string }
           const kind = classifyProfileLoadError(response.status, body.code)
-          if (isWalletLinkModeActive() && userData) {
+          if (isWalletLinkModeActive() && userDataRef.current) {
             setIsLoading(false)
             return
           }
@@ -433,7 +436,7 @@ export default function PerfilPage() {
     return () => {
       cancelled = true
     }
-  }, [ready, authenticated, isSessionReady, sessionState, isSigningSession, eoaAddress])
+  }, [ready, authenticated, isSessionReady, sessionUserId, sessionState, isSigningSession, eoaAddress])
 
   // Fetch match data
   useEffect(() => {

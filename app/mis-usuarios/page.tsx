@@ -182,7 +182,7 @@ export default function MisUsuariosPage() {
       const session = await fetchAppSession()
       if (signal?.aborted) return
       if (!session.authenticated || !session.userId) {
-        throw new Error('Tu sesión no está vinculada a una cuenta del Hub. Vuelve a firmar o completa tu registro.')
+        throw new Error('No pudimos validar tu cuenta. Intenta de nuevo.')
       }
 
       const response = await authFetch(`/api/matching/psm/${session.userId}`, { signal })

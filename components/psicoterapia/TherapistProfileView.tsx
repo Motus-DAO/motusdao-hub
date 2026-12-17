@@ -22,6 +22,7 @@ import type { PublicPsmProfile } from '@/lib/psm/public-profile'
 import { TherapistBookingCard } from './TherapistBookingCard'
 import { PaymentMethodTags } from './PaymentMethodTags'
 import { TherapistReviews } from './TherapistReviews'
+import { PassportBadgeSeal } from '@/components/passport/PassportBadgeSeal'
 
 type Props = {
   slug: string
@@ -74,6 +75,12 @@ export function TherapistProfileView({ slug }: Props) {
   const visibleSpecialties = showAllSpecialties
     ? profile.specialtyLabels
     : profile.specialtyLabels.slice(0, 6)
+  const academicBadges = profile.passport.badges.filter(
+    (badge) => badge.category !== 'professional'
+  )
+  const professionalBadges = profile.passport.badges.filter(
+    (badge) => badge.category === 'professional'
+  )
 
   return (
     <div className="min-h-screen bg-background">
@@ -111,6 +118,9 @@ export function TherapistProfileView({ slug }: Props) {
                       <GradientText as="h1" className="text-3xl font-bold">
                         {profile.fullName}
                       </GradientText>
+                      {profile.motusName ? (
+                        <p className="mt-1 text-sm font-medium text-mauve-700 dark:text-mauve-300">{profile.motusName}</p>
+                      ) : null}
                       {profile.tagline && (
                         <p className="mt-2 text-muted-foreground">{profile.tagline}</p>
                       )}
@@ -156,6 +166,72 @@ export function TherapistProfileView({ slug }: Props) {
                   </div>
                 </GlassCard>
               </motion.div>
+
+
+              {profile.passport.public && profile.passport.badges.length > 0 ? (
+                <GlassCard className="p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mauve-700 dark:text-mauve-300">
+                        Motus Passport
+                      </p>
+                      <h2 className="mt-1 text-xl font-semibold">Logros y certificaciones</h2>
+                    </div>
+                    {profile.motusName ? (
+                      <span className="rounded-full border border-mauve-400/30 bg-mauve-500/10 px-3 py-1 text-xs text-mauve-700 dark:text-mauve-200">
+                        {profile.motusName}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {academicBadges.length > 0 ? (
+                    <div className="mt-5">
+                      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                        Logros académicos
+                      </p>
+                      <div className="grid grid-cols-3 gap-4 sm:grid-cols-4">
+                        {academicBadges.map((badge) => (
+                          <div key={badge.id} className="flex flex-col items-center gap-2 text-center">
+                            <PassportBadgeSeal
+                              title={badge.title}
+                              imageUrl={badge.imageUrl}
+                              earned
+                              size={64}
+                            />
+                            <p className="text-xs font-medium leading-tight">{badge.title}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {professionalBadges.length > 0 ? (
+                    <div className="mt-5">
+                      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                        Certificaciones profesionales
+                      </p>
+                      <div className="grid grid-cols-3 gap-4 sm:grid-cols-4">
+                        {professionalBadges.map((badge) => (
+                          <div key={badge.id} className="flex flex-col items-center gap-2 text-center">
+                            <PassportBadgeSeal
+                              title={badge.title}
+                              imageUrl={badge.imageUrl}
+                              earned
+                              size={64}
+                            />
+                            <p className="text-xs font-medium leading-tight">{badge.title}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
+                    Los logros académicos de Motus Passport son distintos de las certificaciones
+                    profesionales y no sustituyen una credencial clínica.
+                  </p>
+                </GlassCard>
+              ) : null}
 
               {profile.introVideoUrl && (
                 <GlassCard className="p-6">

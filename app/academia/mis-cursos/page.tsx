@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { AlertTriangle, BookOpen, Clock, Loader2, Play, X } from 'lucide-react'
 import { CTAButton } from '@/components/ui/CTAButton'
 import { GlassCard } from '@/components/ui/GlassCard'
 import { GradientText } from '@/components/ui/GradientText'
 import { Section } from '@/components/ui/Section'
 import { CourseProgressBar } from '@/components/academy/CourseProgressBar'
+import { PassportShelf } from '@/components/academy/PassportShelf'
 import { useAcademyData } from '@/components/academy/useAcademyData'
 import { authFetch } from '@/lib/auth/client'
 import { useSiweSession } from '@/lib/auth/use-siwe-session'
@@ -76,8 +78,10 @@ function rankCourse(course: PublicCourse, enrollment: EnrollmentSummary): number
 }
 
 export default function AcademiaMisCursosPage() {
+  const router = useRouter()
   const { ready, authenticated, login } = useWallet()
-  const { sessionState, signing, signError, signIn, isSessionReady } = useSiweSession()
+  const { sessionState, signing, signError, signIn, isSessionReady, sessionUserId } =
+    useSiweSession()
   const {
     courses,
     enrollmentsByCourseId,
@@ -119,9 +123,21 @@ export default function AcademiaMisCursosPage() {
     [courses, enrollmentsByCourseId]
   )
 
+  const sessionMismatch = Boolean(
+    sessionUserId && currentUserId && sessionUserId !== currentUserId
+  )
+  const shouldRedirectToCatalog =
+    isSessionReady &&
+    Boolean(sessionUserId) &&
+    sessionUserId === currentUserId &&
+    enrollmentsResolved &&
+    !loading &&
+    !error &&
+    myCourses.length === 0
+
   useEffect(() => {
-    if (isSessionReady) reload()
-  }, [isSessionReady, reload])
+    if (shouldRedirectToCatalog) router.replace('/academia')
+  }, [shouldRedirectToCatalog, router])
 
   useEffect(() => {
     if (!isSessionReady) {
@@ -270,7 +286,7 @@ export default function AcademiaMisCursosPage() {
     )
   }
 
-  if (loading || !enrollmentsResolved || !currentUserId) {
+  if (sessionMismatch || loading || !enrollmentsResolved || !currentUserId) {
     return (
       <MyCoursesFrame>
         <MyCoursesHeading />
@@ -298,15 +314,8 @@ export default function AcademiaMisCursosPage() {
     return (
       <MyCoursesFrame>
         <MyCoursesHeading />
-        <GlassCard className="mt-8 flex min-h-64 flex-col items-center justify-center p-8 text-center">
-          <BookOpen className="mb-3 h-10 w-10 text-mauve-400" />
-          <h2 className="text-lg font-semibold">Aún no tienes cursos</h2>
-          <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            Explora el catálogo y empieza por el curso que más te interese.
-          </p>
-          <CTAButton asChild variant="secondary" className="mt-5">
-            <Link href="/academia">Explorar catálogo</Link>
-          </CTAButton>
+        <GlassCard className="mt-8 flex min-h-48 items-center justify-center gap-2 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" /> Llevándote al catálogo...
         </GlassCard>
       </MyCoursesFrame>
     )
@@ -336,7 +345,11 @@ export default function AcademiaMisCursosPage() {
         </p>
       ) : null}
 
-      <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="mt-8">
+        <PassportShelf key={sessionUserId ?? 'anonymous'} />
+      </div>
+
+      <div className="mt-2 grid grid-cols-1 gap-4 md:grid-cols-2">
         {myCourses.map((course) => {
           const enrollment = enrollmentsByCourseId.get(course.id)!
           const active = isCourseActive(course, enrollment)

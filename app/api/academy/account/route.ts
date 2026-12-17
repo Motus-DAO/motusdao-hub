@@ -5,6 +5,10 @@ import { assertAllowedMutationOrigin } from '@/lib/auth/allowed-origins'
 import { assertAuthenticatedUser } from '@/lib/auth/guards'
 import { handleAuthError, requireSession } from '@/lib/auth/session'
 import {
+  ensureLegacyUserHasPrimaryLink,
+  listLinkedWalletsForUser,
+} from '@/lib/auth/linked-wallets'
+import {
   ACADEMY_MINIMAL_PROFILE_DEFAULTS,
   academyAccountUpdateSchema,
   buildAcademyAccountPayload,
@@ -66,11 +70,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Cuenta de Academia no encontrada' }, { status: 404 })
     }
 
+    await ensureLegacyUserHasPrimaryLink(userId)
+    const wallets = await listLinkedWalletsForUser(userId)
+
     return NextResponse.json(
       buildAcademyAccountPayload({
         email: user.email,
         profile: user.profile,
         orders: user.orders,
+        wallets,
+        sessionEoa: session.eoaAddress,
       })
     )
   } catch (error) {

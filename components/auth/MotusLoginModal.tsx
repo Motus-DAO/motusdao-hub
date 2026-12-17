@@ -3,15 +3,7 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { createPortal } from 'react-dom'
-import {
-  ChevronDown,
-  Globe,
-  Loader2,
-  Mail,
-  Smartphone,
-  Wallet,
-  X,
-} from 'lucide-react'
+import { ChevronDown, Globe, Loader2, Wallet, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/lib/store'
 import { CTAButton } from '@/components/ui/CTAButton'
@@ -144,10 +136,6 @@ export function MotusLoginModal({
           <h2 id="motus-login-title" className="text-2xl font-bold tracking-tight">
             <GradientText as="span">Inicia sesión</GradientText>
           </h2>
-          <p className="mt-2 text-sm text-muted-foreground max-w-sm">
-            Entra o crea tu cuenta con correo o Google. Después firmamos un
-            mensaje (sin gas) para verificar tu wallet.
-          </p>
         </div>
 
         {error ? <p className="mb-3 text-sm text-red-400">{error}</p> : null}
@@ -160,102 +148,41 @@ export function MotusLoginModal({
             disabled={!ready || loading}
             onClick={() => void runConnect('waap', false)}
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-            {loading ? 'Abriendo…' : 'Continuar con correo'}
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
+            {loading ? 'Abriendo…' : 'Continuar con Human Tech'}
           </CTAButton>
 
-          <CTAButton
-            type="button"
-            size="lg"
-            variant="secondary"
-            className="w-full gap-2"
-            disabled={!ready || loading}
-            onClick={() => void runConnect('waap', false)}
-          >
-            <Globe className="h-4 w-4" />
-            Continuar con Google
-          </CTAButton>
+          {thirdwebEnabled ? (
+            <button
+              type="button"
+              onClick={() => setShowOtherMethods((value) => !value)}
+              aria-expanded={showOtherMethods}
+              className="flex w-full items-center justify-center gap-1.5 py-1 text-sm text-mauve-300 underline-offset-2 hover:text-mauve-200 hover:underline"
+            >
+              {showOtherMethods ? 'Ocultar otros métodos' : 'Ver otros métodos'}
+              <ChevronDown
+                className={cn(
+                  'h-4 w-4 transition-transform',
+                  showOtherMethods && 'rotate-180'
+                )}
+                aria-hidden
+              />
+            </button>
+          ) : null}
 
-          <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
-            Human Tech (WaaP) abre su ventana segura con correo y Google. Elige
-            el método ahí; después verificamos tu sesión.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => setShowOtherMethods((value) => !value)}
-            aria-expanded={showOtherMethods}
-            className="flex w-full items-center justify-center gap-1.5 py-1 text-sm text-mauve-300 underline-offset-2 hover:text-mauve-200 hover:underline"
-          >
-            {showOtherMethods ? 'Ocultar otros métodos' : 'Ver otros métodos'}
-            <ChevronDown
-              className={cn(
-                'h-4 w-4 transition-transform',
-                showOtherMethods && 'rotate-180'
-              )}
-              aria-hidden
-            />
-          </button>
-
-          {showOtherMethods ? (
+          {thirdwebEnabled && showOtherMethods ? (
             <div className="space-y-2 rounded-2xl border border-border/60 bg-foreground/5 p-3">
               <button
                 type="button"
-                disabled={!ready || loading}
-                onClick={() => void runConnect('waap', false)}
+                disabled={loading}
+                onClick={() => void runConnect('thirdweb', true)}
                 className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
               >
                 <Wallet className="h-4 w-4 shrink-0 text-mauve-300" />
-                Wallet externa
+                Continuar con Thirdweb
               </button>
-              <button
-                type="button"
-                disabled={!ready || loading}
-                onClick={() => void runConnect('waap', false)}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
-              >
-                <Globe className="h-4 w-4 shrink-0 text-mauve-300" />
-                Otras redes sociales
-              </button>
-              <button
-                type="button"
-                disabled={!ready || loading}
-                onClick={() => void runConnect('waap', false)}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
-              >
-                <Smartphone className="h-4 w-4 shrink-0 text-mauve-300" />
-                Teléfono
-              </button>
-
-              {thirdwebEnabled ? (
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => void runConnect('thirdweb', true)}
-                  className="flex w-full items-center gap-2 rounded-xl border border-border/60 px-3 py-2 text-left text-sm text-foreground transition hover:bg-foreground/5 disabled:opacity-40"
-                >
-                  <Wallet className="h-4 w-4 shrink-0 text-mauve-300" />
-                  Acceder con Thirdweb (alternativo)
-                </button>
-              ) : null}
-
-              <p className="px-1 pt-1 text-[11px] leading-relaxed text-muted-foreground">
-                Wallets externas, teléfono y otras redes dependen de la
-                configuración de Human Tech. Thirdweb queda como respaldo si
-                Human Tech no responde.
-              </p>
             </div>
           ) : null}
-
-          <CTAButton
-            type="button"
-            variant="secondary"
-            size="lg"
-            className="w-full"
-            onClick={onClose}
-          >
-            Cancelar
-          </CTAButton>
         </div>
       </div>
     </div>

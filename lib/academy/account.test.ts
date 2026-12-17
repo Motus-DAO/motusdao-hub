@@ -64,7 +64,7 @@ describe('Academy account personal data', () => {
     assert.equal(isValidAcademyAvatarStoragePath(`${owner}/../avatar.webp`, owner), false)
   })
 
-  it('returns only safe account and purchase fields, never wallet or clinical data', () => {
+  it('returns connected wallets plus only safe account and purchase fields', () => {
     const order = {
       id: 'order_1',
       status: 'paid',
@@ -81,6 +81,21 @@ describe('Academy account personal data', () => {
       ],
       payments: [{ provider: 'stripe', status: 'confirmed' }],
     }
+    const wallets = [
+      {
+        id: 'wallet_primary',
+        address: '0x1111111111111111111111111111111111111111',
+        label: null,
+        isPrimary: true,
+      },
+      {
+        id: 'wallet_work',
+        address: '0x2222222222222222222222222222222222222222',
+        label: 'Trabajo',
+        isPrimary: false,
+      },
+    ]
+
     const payload = buildAcademyAccountPayload({
       email: 'student@example.com',
       profile: {
@@ -89,6 +104,8 @@ describe('Academy account personal data', () => {
         avatarUrl: 'https://example.com/avatar.webp',
       },
       orders: [order],
+      wallets,
+      sessionEoa: wallets[0].address,
     })
 
     assert.deepEqual(payload, {
@@ -97,6 +114,8 @@ describe('Academy account personal data', () => {
         name: 'Ana García',
         avatarUrl: 'https://example.com/avatar.webp',
       },
+      wallets,
+      sessionEoa: wallets[0].address,
       purchases: [
         {
           orderId: 'order_1',
@@ -120,8 +139,6 @@ describe('Academy account personal data', () => {
 
     const serialized = JSON.stringify(payload).toLowerCase()
     for (const forbidden of [
-      'eoaaddress',
-      'wallet',
       'motusname',
       'mns',
       'patient',
@@ -129,6 +146,9 @@ describe('Academy account personal data', () => {
       'clinical',
       'telefono',
       'fechanacimiento',
+      'authprovider',
+      'registrationcompleted',
+      'isplatformadmin',
     ]) {
       assert.equal(serialized.includes(forbidden), false, `${forbidden} must not leak`)
     }

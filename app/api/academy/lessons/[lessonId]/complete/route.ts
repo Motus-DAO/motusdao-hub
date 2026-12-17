@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireSession, handleAuthError } from '@/lib/auth/session'
 import { assertAuthenticatedUser } from '@/lib/auth/guards'
 import { markLessonCompleteForUser } from '@/lib/academy/progress-server'
+import { awardPassportForUser } from '@/lib/passport/award'
 
 type RouteParams = { params: Promise<{ lessonId: string }> }
 
@@ -12,6 +13,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const userId = assertAuthenticatedUser(session)
 
     const result = await markLessonCompleteForUser({ userId, lessonId })
+
+    try {
+      await awardPassportForUser(userId)
+    } catch (awardError) {
+      console.error('[passport] award evaluation failed:', awardError)
+    }
 
     return NextResponse.json({
       success: true,

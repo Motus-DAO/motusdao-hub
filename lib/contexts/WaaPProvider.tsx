@@ -19,6 +19,12 @@ import {
 } from '@/lib/wallet/waap-modal-recovery'
 import { useUIStore } from '@/lib/store'
 import { shouldSkipWaapVerifiedEmailShare } from '@/lib/founding/waap-email-skip'
+import { readCachedWaapUserForAddress } from '@/lib/wallet/waap-session-cache'
+import {
+  describeWaapError,
+  formatWaapLoginError,
+  isWaapLoginCancellation,
+} from '@/lib/wallet/waap-errors'
 
 // ============================================================================
 // TYPES - Compatible with Privy patterns for easier migration
@@ -99,24 +105,6 @@ const WaaPContext = createContext<WaaPContextType>({
 
 // Celo Mainnet chain ID for switching
 const CELO_CHAIN_ID = 42220
-
-function formatWaapLoginError(error: unknown): Error {
-  const raw =
-    error instanceof Error
-      ? error.message
-      : error && typeof error === 'object' && 'message' in error
-        ? String((error as { message: unknown }).message)
-        : String(error)
-
-  if (raw.includes("reading 'open'")) {
-    return new Error(
-      'WalletConnect no está disponible en esta página. Usa email u otra red social en Human Tech, ' +
-        'o Rabby/MetaMask como extensión. En producción hace falta NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID en Vercel.'
-    )
-  }
-
-  return error instanceof Error ? error : new Error(raw)
-}
 
 // ============================================================================
 // WAAP PROVIDER COMPONENT
@@ -339,13 +327,17 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
       ])
 
       const storedUser = localStorage.getItem('waap_user')
-      if (storedUser) {
-        setUser(JSON.parse(storedUser))
+      const cachedUser = readCachedWaapUserForAddress(storedUser, address)
+      if (cachedUser) {
+        setUser(cachedUser)
       } else {
-        setUser({
+        const nextUser: WaaPUser = {
           id: `waap_${address.slice(2, 10)}`,
           wallet: { address },
-        })
+        }
+        setUser(nextUser)
+        // Do not leave an email from a previous wallet in the cache.
+        localStorage.setItem('waap_user', JSON.stringify(nextUser))
       }
 
       // Do not call wallet_switchEthereumChain on silent restore — it opens the
@@ -418,10 +410,27 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
 
       // Stay non-interactive after login. A second eth_requestAccounts call can
       // open another modal/CAPTCHA while the auth modal is still closing.
-      let accounts = (await waap.request({ method: 'eth_accounts' })) as string[]
+      let accounts: string[] = []
+      try {
+        accounts = (await waap.request({ method: 'eth_accounts' })) as string[]
+      } catch (error) {
+        // The login may still have succeeded even if the EIP-1193 facade was
+        // briefly unavailable while Human Tech closed its modal.
+        console.warn(
+          '[WAAP] eth_accounts failed after login; trying canonical status:',
+          describeWaapError(error)
+        )
+      }
       if (!accounts?.length) {
-        const status = await waap.getCanonicalAccountStatus?.()
-        accounts = status?.accounts?.evm ? [status.accounts.evm] : []
+        try {
+          const status = await waap.getCanonicalAccountStatus?.()
+          accounts = status?.accounts?.evm ? [status.accounts.evm] : []
+        } catch (error) {
+          console.warn(
+            '[WAAP] canonical account status failed after login:',
+            describeWaapError(error)
+          )
+        }
       }
       if (!accounts?.length) {
         throw new Error('Human Tech authenticated but returned no active EVM account')
@@ -436,15 +445,8 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
         // Mark connected immediately so Topbar / onboarding sync before any email modal.
         // Do NOT call requestEmail here — that opens a 2nd Human Tech modal + slide CAPTCHA.
         const storedUser = localStorage.getItem('waap_user')
-        let restoredEmail: string | undefined
-        try {
-          if (storedUser) {
-            const parsed = JSON.parse(storedUser) as WaaPUser
-            restoredEmail = parsed.email?.address
-          }
-        } catch {
-          // ignore
-        }
+        const cachedUser = readCachedWaapUserForAddress(storedUser, address)
+        const restoredEmail = cachedUser?.email?.address || cachedUser?.google?.email
 
         const waapUser: WaaPUser = {
           id: `waap_${address.slice(2, 10)}`,
@@ -489,7 +491,7 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
           } catch (error) {
             // Email sharing is optional at the wallet layer. Onboarding keeps
             // the manual email field available if the user declines.
-            console.log('[WAAP] Email sharing declined or failed:', error)
+            console.log('[WAAP] Email sharing declined or failed:', describeWaapError(error))
           } finally {
             emailRequestInFlightRef.current = false
           }
@@ -498,7 +500,11 @@ export function WaaPProvider({ children }: WaaPProviderProps) {
         console.log('[WAAP] ✅ Login complete:', waapUser)
       }
     } catch (error) {
-      console.error('[WAAP] ❌ Login error:', error)
+      if (isWaapLoginCancellation(error)) {
+        console.warn('[WAAP] Login cancelled:', describeWaapError(error))
+      } else {
+        console.error('[WAAP] ❌ Login error:', describeWaapError(error))
+      }
       throw formatWaapLoginError(error)
     } finally {
       loginInFlightRef.current = false

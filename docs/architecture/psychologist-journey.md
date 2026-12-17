@@ -88,9 +88,11 @@ Un psicólogo que se registra como **PSM puede comprar cursos** (la compra solo 
 3. Login modal + SIWE → cookie `motus_session`.
 4. `GET /api/auth/me`:
    - `{ authenticated: true, userId: null }` → **wallet verificada sin cuenta**.
-   - Desde el fix: panel **“Tu wallet no está vinculada a una cuenta”** con
-     **“Entrar con otra cuenta”**, **“Escribir a soporte”** y **“Créala aquí” → `/registro`**.
-5. `/registro` (wizard de 6 pasos):
+   - Desde el flujo unificado de auth: `AccountSetupDialog` global confirma correo y
+     consentimiento, crea `User` mínimo + `Profile` + `LinkedWallet` primaria y la
+     acción original continúa. Un conflicto de identidad se muestra en el diálogo.
+5. `/registro` (wizard de 6 pasos; requerido para onboarding profesional, no para
+   comprar un curso):
    - **0. Cuenta WaaP** — email + wallet + términos/privacidad + SIWE.
    - **1. Celo & dominio** — MNS; **opcional**, se puede saltar.
    - **2. Rol** — `usuario` o `psm`.

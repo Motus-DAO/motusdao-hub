@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Library,
   LogOut,
+  Mail,
   Menu,
   UserRound,
   X,
@@ -17,6 +18,7 @@ import {
 import { CTAButton } from '@/components/ui/CTAButton'
 import { MotusLoginModalHost } from '@/components/auth/MotusLoginModalHost'
 import { logoutAppSession } from '@/lib/auth/client'
+import { useAcademyAccountIdentity } from '@/lib/academy/use-academy-account-identity'
 import { SITE_URL } from '@/lib/constants'
 import { useWallet } from '@/lib/wallet'
 import { cn } from '@/lib/utils'
@@ -30,16 +32,16 @@ type AcademyNavItem = {
 
 const ACADEMY_NAV: AcademyNavItem[] = [
   {
-    label: 'Mis cursos',
-    href: '/academia/mis-cursos',
-    icon: GraduationCap,
-    active: 'courses',
-  },
-  {
     label: 'Catálogo',
     href: '/academia',
     icon: BookOpen,
     active: 'catalog',
+  },
+  {
+    label: 'Mis cursos',
+    href: '/academia/mis-cursos',
+    icon: GraduationCap,
+    active: 'courses',
   },
   {
     label: 'Biblioteca',
@@ -60,6 +62,39 @@ const ACADEMY_NAV: AcademyNavItem[] = [
     active: 'profile',
   },
 ]
+
+function AccountChip({
+  identity,
+  className = '',
+}: {
+  identity: ReturnType<typeof useAcademyAccountIdentity>
+  className?: string
+}) {
+  if (!identity.authenticated) return null
+
+  const label = identity.loading
+    ? 'Verificando sesión…'
+    : identity.email
+      ? `Sesión: ${identity.email}`
+      : identity.unlinked
+        ? 'Configurando tu cuenta…'
+        : null
+
+  if (!label) return null
+
+  return (
+    <span
+      className={cn(
+        'inline-flex min-w-0 max-w-[340px] items-center gap-1.5 rounded-full border border-foreground/10 bg-foreground/5 px-3 py-1 text-xs text-muted-foreground',
+        className
+      )}
+      title={label}
+    >
+      <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="truncate">{label}</span>
+    </span>
+  )
+}
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
@@ -90,9 +125,11 @@ function Brand({ compact = false }: { compact?: boolean }) {
 export function AcademyShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { ready, authenticated, login, logout } = useWallet()
+  const accountIdentity = useAcademyAccountIdentity()
   const [signingOut, setSigningOut] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
+
   useEffect(() => {
     setSidebarOpen(false)
   }, [pathname])
@@ -234,7 +271,10 @@ export function AcademyShell({ children }: { children: React.ReactNode }) {
         )}
       >
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/10 bg-background/85 px-4 py-3 backdrop-blur-xl lg:hidden">
-          <Brand compact />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Brand compact />
+            <AccountChip identity={accountIdentity} className="mt-0.5" />
+          </div>
           <button
             type="button"
             onClick={() => setSidebarOpen((open) => !open)}
@@ -261,6 +301,7 @@ export function AcademyShell({ children }: { children: React.ReactNode }) {
           <span className="font-heading text-sm font-semibold text-muted-foreground">
             Navegación
           </span>
+          <AccountChip identity={accountIdentity} className="ml-auto" />
         </header>
 
         <main className="min-h-[60vh]">{children}</main>

@@ -17,7 +17,6 @@ import {
   UserRound,
 } from 'lucide-react'
 import { CTAButton } from '@/components/ui/CTAButton'
-import { AcademyAccountForm } from '@/components/academy/AcademyAccountForm'
 import { CheckoutSuccessPanel } from '@/components/academy/CheckoutSuccessPanel'
 import { CourseProgressBar } from '@/components/academy/CourseProgressBar'
 import { GlassCard } from '@/components/ui/GlassCard'
@@ -43,12 +42,8 @@ import {
   type EnrollmentSummary,
   type PublicCourse,
 } from '@/lib/academy/public-course'
-import { authFetch, fetchAppSession, logoutAppSession } from '@/lib/auth/client'
-import {
-  ENROLL_SESSION_COPY,
-  resolveEnrollSessionGate,
-  type EnrollSessionGate,
-} from '@/lib/auth/hub-session'
+import { authFetch, fetchAppSession } from '@/lib/auth/client'
+import { ENROLL_SESSION_COPY } from '@/lib/auth/hub-session'
 import { MOTUS_LEGAL_CONTACT_EMAIL } from '@/lib/legal/constants'
 import { findCachedCourseBySlug, isCoursesCacheFresh } from '@/lib/academy/courses-cache'
 import { renderMarkdown } from '@/lib/academy/markdown'
@@ -115,7 +110,6 @@ function EnrollmentCTA({
   sessionState,
   signing,
   sessionIssue,
-  switchingAccount,
   stripeEnabled,
   checkoutSuccess,
   checkoutPhase,
@@ -125,8 +119,6 @@ function EnrollmentCTA({
   onEnroll,
   onLogin,
   onSignIn,
-  onSwitchAccount,
-  onAccountCreated,
 }: {
   course: PublicCourse
   enrollment: EnrollmentSummary | null
@@ -137,8 +129,7 @@ function EnrollmentCTA({
   signError: string | null
   sessionState: string
   signing: boolean
-  sessionIssue: Exclude<EnrollSessionGate, 'ready'> | null
-  switchingAccount: boolean
+  sessionIssue: 'missing' | null
   stripeEnabled: boolean
   checkoutSuccess: boolean
   checkoutPhase: 'activating' | 'ready' | 'error'
@@ -148,8 +139,6 @@ function EnrollmentCTA({
   onEnroll: () => void
   onLogin: () => void
   onSignIn: () => void
-  onSwitchAccount: () => void
-  onAccountCreated: () => Promise<void> | void
 }) {
   const continueSlug = firstLessonSlug(course)
   const priceLabel = formatPrice(course, payCurrency, usdToMxn)
@@ -265,32 +254,7 @@ function EnrollmentCTA({
           )}
         </div>
       )}
-      {sessionIssue === 'unlinked' ? (
-        <div className="space-y-3">
-          <AcademyAccountForm onAccountReady={onAccountCreated} />
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <CTAButton
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="w-full gap-2 sm:w-auto"
-              onClick={onSwitchAccount}
-              disabled={switchingAccount}
-            >
-              {switchingAccount && <Loader2 className="h-4 w-4 animate-spin" />}
-              Entrar con otra cuenta
-            </CTAButton>
-            <a
-              href={`mailto:${MOTUS_LEGAL_CONTACT_EMAIL}?subject=${encodeURIComponent(
-                'No puedo comprar el curso: wallet sin cuenta'
-              )}`}
-              className="inline-flex w-full items-center justify-center rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-foreground/90 transition hover:bg-white/5 sm:w-auto"
-            >
-              Escribir a soporte
-            </a>
-          </div>
-        </div>
-      ) : sessionIssue === 'missing' ? (
+      {sessionIssue === 'missing' ? (
         <div className="space-y-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-left">
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
@@ -390,9 +354,6 @@ function CourseDetailView({
   onLogin,
   onSignIn,
   sessionIssue,
-  switchingAccount,
-  onSwitchAccount,
-  onAccountCreated,
 }: {
   course: PublicCourse
   enrollment: EnrollmentSummary | null
@@ -412,10 +373,7 @@ function CourseDetailView({
   onPayCurrencyChange: (currency: CourseCurrency) => void
   onLogin: () => void
   onSignIn: () => void
-  sessionIssue: Exclude<EnrollSessionGate, 'ready'> | null
-  switchingAccount: boolean
-  onSwitchAccount: () => void
-  onAccountCreated: () => Promise<void> | void
+  sessionIssue: 'missing' | null
 }) {
   const lessonCount = courseLessonCount(course)
   const duration = courseDuration(course)
@@ -481,7 +439,6 @@ function CourseDetailView({
                   sessionState={sessionState}
                   signing={signing}
                   sessionIssue={sessionIssue}
-                  switchingAccount={switchingAccount}
                   stripeEnabled={stripeEnabled}
                   checkoutSuccess={checkoutSuccess}
                   checkoutPhase={checkoutPhase}
@@ -491,8 +448,6 @@ function CourseDetailView({
                   onEnroll={onEnroll}
                   onLogin={onLogin}
                   onSignIn={onSignIn}
-                  onSwitchAccount={onSwitchAccount}
-                  onAccountCreated={onAccountCreated}
                 />
               </GlassCard>
             </aside>
@@ -649,8 +604,9 @@ function CourseDetailView({
 
 export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; fallback?: ReactNode }) {
   const slug = resolveRouteBlockSlug(rawSlug)
-  const { login, logout, authenticated, ready } = useWallet()
-  const { sessionState, signing, signError, signIn, isSessionReady } = useSiweSession()
+  const { login, authenticated, ready } = useWallet()
+  const { sessionState, signing, signError, signIn, ensureAccount, isSessionReady, sessionUserId } =
+    useSiweSession()
 
   const [course, setCourse] = useState<PublicCourse | null>(() => findCachedCourseBySlug(slug))
   const [enrollment, setEnrollment] = useState<EnrollmentSummary | null>(null)
@@ -660,9 +616,8 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
   const [enrolling, setEnrolling] = useState(false)
   const [paymentConfirming, setPaymentConfirming] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [sessionIssue, setSessionIssue] = useState<Exclude<EnrollSessionGate, 'ready'> | null>(null)
+  const [sessionIssue, setSessionIssue] = useState<'missing' | null>(null)
   const [pendingPurchase, setPendingPurchase] = useState(false)
-  const [switchingAccount, setSwitchingAccount] = useState(false)
   const [stripeEnabled, setStripeEnabled] = useState(false)
   const [checkoutSuccess, setCheckoutSuccess] = useState(false)
   const [redirectingToCourse, setRedirectingToCourse] = useState(false)
@@ -719,10 +674,10 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
     }
 
     const session = await fetchAppSession()
-    if (!session.userId) {
-      // A verified cookie with no user means the signer wallet has no account.
-      // Surface it before checkout instead of failing after a signature.
-      setSessionIssue(session.authenticated ? 'unlinked' : null)
+    if (!session.userId || session.userId !== sessionUserId) {
+      // Wait for the SIWE context to expose the same user before trusting
+      // enrollment access; account setup or a wallet switch can race the fetch.
+      setSessionIssue(null)
       setEnrollment(null)
       return null
     }
@@ -733,7 +688,7 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
     const match = enrollments.find((item) => item.courseId === courseId) ?? null
     setEnrollment(match)
     return match
-  }, [isSessionReady])
+  }, [isSessionReady, sessionUserId])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -924,10 +879,19 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
         session = await fetchAppSession()
       }
 
-      const gate = resolveEnrollSessionGate(session)
+      if (!session.userId) {
+        const completed = await ensureAccount()
+        if (!completed) return
+        session = await fetchAppSession()
+      }
+
+      if (!session.authenticated) {
+        setSessionIssue('missing')
+        return
+      }
       const userId = session.userId
-      if (gate !== 'ready' || !userId) {
-        setSessionIssue(gate === 'ready' ? 'unlinked' : gate)
+      if (!userId) {
+        setActionError('No pudimos completar tu cuenta. Intenta de nuevo.')
         return
       }
 
@@ -975,20 +939,13 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
     } finally {
       setEnrolling(false)
     }
-  }, [course, authenticated, login, signIn, stripeEnabled, payCurrency])
+  }, [course, authenticated, login, signIn, ensureAccount, stripeEnabled, payCurrency])
 
   useEffect(() => {
     if (!pendingPurchase || !authenticated || !ready) return
     setPendingPurchase(false)
     void handleEnroll()
   }, [pendingPurchase, authenticated, ready, handleEnroll])
-
-  const handleAccountCreated = useCallback(async () => {
-    setSessionIssue(null)
-    setActionError(null)
-    if (course) await loadEnrollment(course.id, undefined, true)
-    await handleEnroll()
-  }, [course, loadEnrollment, handleEnroll])
 
   if (loading && !course) {
     return (
@@ -1014,21 +971,6 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
     await handleEnroll()
   }
 
-  const handleSwitchAccount = async () => {
-    setSwitchingAccount(true)
-    setActionError(null)
-    setSessionIssue(null)
-    setEnrollment(null)
-    invalidateUserEnrollmentsCache()
-    try {
-      await logoutAppSession().catch(() => undefined)
-      await logout().catch(() => undefined)
-      await login().catch(() => undefined)
-    } finally {
-      setSwitchingAccount(false)
-    }
-  }
-
   const checkoutPhase: 'activating' | 'ready' | 'error' = checkoutSuccess
     ? enrollment
       ? 'ready'
@@ -1050,7 +992,6 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
       sessionState: ready ? sessionState : 'loading',
       signing,
       sessionIssue,
-      switchingAccount,
       stripeEnabled,
       checkoutSuccess,
       checkoutPhase,
@@ -1059,8 +1000,6 @@ export function PublicCourseDetail({ slug: rawSlug, fallback }: { slug: string; 
       onPayCurrencyChange: setCurrencyPreference,
       onLogin: () => void handleEnroll(),
       onSignIn: () => void handleSignInAndEnroll(),
-      onSwitchAccount: () => void handleSwitchAccount(),
-      onAccountCreated: handleAccountCreated,
     }
     return <CourseDetailView {...viewProps} />
   }
