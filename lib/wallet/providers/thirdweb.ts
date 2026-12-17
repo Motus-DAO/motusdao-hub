@@ -8,12 +8,12 @@ import {
   getWalletConnectProjectId,
 } from '@/lib/wallet/config'
 
-/** Shown in Thirdweb Connect modal (in-app wallet). Passkey is intentionally
- * excluded: Motus Hub offers email, social and wallet login instead. */
+/** Shown in Thirdweb Connect modal (in-app wallet). */
 export const HUB_THIRDWEB_INAPP_AUTH_OPTIONS = [
   'email',
   'google',
   'x',
+  'passkey',
 ] as const
 
 export const THIRDWEB_SETUP_MESSAGE =
