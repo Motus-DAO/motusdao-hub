@@ -271,8 +271,8 @@ function EnrollmentCTA({
             </p>
           )}
           <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
-            Inicia sesión con Google, correo o passkey y paga con Stripe. El curso queda en
-            tu cuenta al instante.
+            Inicia sesión con Google o correo y paga con Stripe. El curso queda en tu cuenta
+            al instante.
           </p>
         </div>
       )}

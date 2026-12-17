@@ -17,14 +17,17 @@ import {
   useConnectModal,
   useDisconnect,
 } from 'thirdweb/react'
-import { EIP1193 } from 'thirdweb/wallets'
+import { EIP1193, getProfiles, linkProfile } from 'thirdweb/wallets'
+import { hasStoredPasskey } from 'thirdweb/wallets/in-app'
 import type { Address } from 'viem'
 import {
   createHubThirdwebClient,
   getThirdwebChain,
   getThirdwebConnectWallets,
+  isThirdwebInAppWalletId,
 } from '@/lib/wallet/providers/thirdweb'
 import { getThirdwebClientId, isThirdwebFallbackEnabled } from '@/lib/wallet/config'
+import type { WalletPasskeyState } from '@/lib/wallet/types'
 
 const SESSION_FLAG = 'motus_wallet_connect_thirdweb_fallback'
 
@@ -35,6 +38,7 @@ export type ThirdwebFallbackContextValue = {
   eip1193Provider: unknown | null
   connectWithThirdweb: () => Promise<void>
   clearThirdwebFallback: () => Promise<void>
+  passkey: WalletPasskeyState
 }
 
 const disabledValue: ThirdwebFallbackContextValue = {
@@ -44,6 +48,11 @@ const disabledValue: ThirdwebFallbackContextValue = {
   eip1193Provider: null,
   connectWithThirdweb: async () => {},
   clearThirdwebFallback: async () => {},
+  passkey: {
+    available: false,
+    canCreate: false,
+    create: async () => {},
+  },
 }
 
 const ThirdwebFallbackContext = createContext<ThirdwebFallbackContextValue>(disabledValue)
@@ -70,10 +79,6 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
     [clientId]
   )
   const hubChain = useMemo(() => getThirdwebChain(), [])
-  const connectWallets = useMemo(
-    () => (client ? getThirdwebConnectWallets() : []),
-    [client]
-  )
   const appMetadata = useMemo(
     () => ({
       name: 'MotusDAO Hub',
@@ -87,9 +92,54 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
   const { disconnect } = useDisconnect()
   const [provider, setProvider] = useState<unknown | null>(null)
   const [flagged, setFlagged] = useState(false)
+  const [storedPasskey, setStoredPasskey] = useState(false)
+  const [linkedPasskey, setLinkedPasskey] = useState(false)
 
   const address = (account?.address ?? null) as Address | null
   const isActive = flagged && Boolean(address)
+  const isInAppWallet = isThirdwebInAppWalletId(wallet?.id)
+  const connectWallets = useMemo(
+    () => (client ? getThirdwebConnectWallets({ includePasskey: storedPasskey }) : []),
+    [client, storedPasskey]
+  )
+
+  useEffect(() => {
+    if (!client) {
+      setStoredPasskey(false)
+      return
+    }
+    let cancelled = false
+    void hasStoredPasskey(client)
+      .then((has) => {
+        if (!cancelled) setStoredPasskey(has)
+      })
+      .catch(() => {
+        if (!cancelled) setStoredPasskey(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [client])
+
+  useEffect(() => {
+    if (!client || !isActive || !isInAppWallet) {
+      setLinkedPasskey(false)
+      return
+    }
+    let cancelled = false
+    void getProfiles({ client })
+      .then((profiles) => {
+        if (!cancelled) {
+          setLinkedPasskey(profiles.some((profile) => profile.type === 'passkey'))
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLinkedPasskey(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [client, isActive, isInAppWallet, address])
 
   useEffect(() => {
     setFlagged(readSessionFlag())
@@ -128,15 +178,37 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
     if (!client) {
       throw new Error('Thirdweb no está configurado (falta NEXT_PUBLIC_THIRDWEB_CLIENT_ID)')
     }
+
+    // Re-check on every open so a passkey created in another tab/device (or
+    // removed from this browser) is reflected in the connect modal.
+    const hasPasskey = await hasStoredPasskey(client).catch(() => storedPasskey)
+    setStoredPasskey(hasPasskey)
+
     await connect({
       client,
       chain: hubChain,
-      wallets: connectWallets,
+      wallets: getThirdwebConnectWallets({ includePasskey: hasPasskey }),
       appMetadata,
     })
     writeSessionFlag(true)
     setFlagged(true)
-  }, [client, connect, hubChain, connectWallets, appMetadata])
+  }, [client, connect, hubChain, appMetadata, storedPasskey])
+
+  const createPasskey = useCallback(async () => {
+    if (!client) {
+      throw new Error('Thirdweb no está configurado (falta NEXT_PUBLIC_THIRDWEB_CLIENT_ID)')
+    }
+    if (!isInAppWallet) {
+      throw new Error('El passkey solo está disponible para la wallet integrada de Thirdweb.')
+    }
+    await linkProfile({
+      client,
+      strategy: 'passkey',
+      type: 'sign-up',
+    })
+    setStoredPasskey(true)
+    setLinkedPasskey(true)
+  }, [client, isInAppWallet])
 
   const clearThirdwebFallback = useCallback(async () => {
     writeSessionFlag(false)
@@ -144,6 +216,15 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
     setProvider(null)
     if (wallet) await disconnect(wallet)
   }, [disconnect, wallet])
+
+  const passkey = useMemo<WalletPasskeyState>(
+    () => ({
+      available: storedPasskey,
+      canCreate: isActive && isInAppWallet && !storedPasskey && !linkedPasskey,
+      create: createPasskey,
+    }),
+    [createPasskey, isActive, isInAppWallet, storedPasskey, linkedPasskey]
+  )
 
   const value = useMemo<ThirdwebFallbackContextValue>(
     () => ({
@@ -153,8 +234,9 @@ function ThirdwebFallbackController({ children }: { children: ReactNode }) {
       eip1193Provider: provider,
       connectWithThirdweb,
       clearThirdwebFallback,
+      passkey,
     }),
-    [address, clearThirdwebFallback, connectWithThirdweb, isActive, provider]
+    [address, clearThirdwebFallback, connectWithThirdweb, isActive, passkey, provider]
   )
 
   return (

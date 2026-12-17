@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from 'react'
 import type { ConfiguredWalletProvider } from './config'
-import type { WalletInfo, WalletUser } from './types'
+import type { WalletInfo, WalletPasskeyState, WalletUser } from './types'
 
 export type WalletEmailLogin = {
   sendCode: (params: { email: string }) => Promise<void>
@@ -21,6 +21,7 @@ export type WalletContextValue = {
   provider: unknown | null
   isProviderReady: boolean
   emailLogin: WalletEmailLogin
+  passkey: WalletPasskeyState
   setupError?: string | null
 }
 
@@ -45,6 +46,11 @@ const defaultValue: WalletContextValue = {
   provider: null,
   isProviderReady: false,
   emailLogin: noopEmailLogin,
+  passkey: {
+    available: false,
+    canCreate: false,
+    create: async () => {},
+  },
   setupError: null,
 }
 

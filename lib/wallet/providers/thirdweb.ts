@@ -8,13 +8,24 @@ import {
   getWalletConnectProjectId,
 } from '@/lib/wallet/config'
 
-/** Shown in Thirdweb Connect modal (in-app wallet). */
+/** Shown in Thirdweb Connect modal (in-app wallet). Passkey is added only
+ * after this device has one stored, so it can act as a shortcut. */
 export const HUB_THIRDWEB_INAPP_AUTH_OPTIONS = [
   'email',
   'google',
   'x',
-  'passkey',
 ] as const
+
+export function getThirdwebInAppAuthOptions(includePasskey: boolean) {
+  return includePasskey
+    ? [...HUB_THIRDWEB_INAPP_AUTH_OPTIONS, 'passkey' as const]
+    : [...HUB_THIRDWEB_INAPP_AUTH_OPTIONS]
+}
+
+export function isThirdwebInAppWalletId(walletId: string | undefined): boolean {
+  if (!walletId) return false
+  return walletId === 'inApp' || walletId.includes('inApp') || walletId.includes('embedded')
+}
 
 export const THIRDWEB_SETUP_MESSAGE =
   'NEXT_PUBLIC_THIRDWEB_CLIENT_ID is required when NEXT_PUBLIC_WALLET_PROVIDER=thirdweb'
@@ -45,12 +56,12 @@ export function tryCreateHubThirdwebClient(): ReturnType<typeof createThirdwebCl
   return createHubThirdwebClient(clientId)
 }
 
-export function getThirdwebConnectWallets(): Wallet[] {
+export function getThirdwebConnectWallets(options: { includePasskey?: boolean } = {}): Wallet[] {
   const wallets: Wallet[] = [
     inAppWallet({
       executionMode: { mode: 'EOA' },
       auth: {
-        options: [...HUB_THIRDWEB_INAPP_AUTH_OPTIONS],
+        options: getThirdwebInAppAuthOptions(Boolean(options.includePasskey)),
         passkeyDomain: getThirdwebPasskeyDomain(),
       },
     }),

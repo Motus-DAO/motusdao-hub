@@ -10,7 +10,8 @@ import {
   useConnectModal,
   useDisconnect,
 } from 'thirdweb/react'
-import { EIP1193 } from 'thirdweb/wallets'
+import { EIP1193, getProfiles, linkProfile } from 'thirdweb/wallets'
+import { hasStoredPasskey } from 'thirdweb/wallets/in-app'
 import type { Address } from 'viem'
 import { WalletContextProvider } from '@/lib/wallet/WalletContext'
 import { getThirdwebClientId } from '@/lib/wallet/config'
@@ -18,13 +19,9 @@ import {
   createHubThirdwebClient,
   getThirdwebChain,
   getThirdwebConnectWallets,
+  isThirdwebInAppWalletId,
 } from '@/lib/wallet/providers/thirdweb'
-import type { WalletInfo, WalletUser } from '@/lib/wallet/types'
-
-function isThirdwebInAppWallet(walletId: string | undefined): boolean {
-  if (!walletId) return false
-  return walletId === 'inApp' || walletId.includes('inApp') || walletId.includes('embedded')
-}
+import type { WalletInfo, WalletPasskeyState, WalletUser } from '@/lib/wallet/types'
 
 function mapThirdwebUser(account: ReturnType<typeof useActiveAccount>): WalletUser | null {
   if (!account?.address) return null
@@ -44,7 +41,7 @@ function mapThirdwebWallet(
   return [
     {
       address: account.address as Address,
-      walletClientType: isThirdwebInAppWallet(wallet?.id) ? 'thirdweb' : 'external',
+      walletClientType: isThirdwebInAppWalletId(wallet?.id) ? 'thirdweb' : 'external',
       chainId: chainId ? String(chainId) : '42220',
       connected: true,
     },
@@ -66,10 +63,6 @@ function ThirdwebWalletContextBridgeInner({
     [clientId]
   )
   const hubChain = useMemo(() => getThirdwebChain(), [])
-  const connectWallets = useMemo(
-    () => (client ? getThirdwebConnectWallets() : []),
-    [client]
-  )
   const appMetadata = useMemo(
     () => ({
       name: 'MotusDAO Hub',
@@ -85,6 +78,52 @@ function ThirdwebWalletContextBridgeInner({
   const { disconnect } = useDisconnect()
   const [provider, setProvider] = useState<unknown | null>(null)
   const [isProviderReady, setIsProviderReady] = useState(false)
+  const [storedPasskey, setStoredPasskey] = useState(false)
+  const [linkedPasskey, setLinkedPasskey] = useState(false)
+  const isInAppWallet = isThirdwebInAppWalletId(wallet?.id)
+  const connectWallets = useMemo(
+    () => (client ? getThirdwebConnectWallets({ includePasskey: storedPasskey }) : []),
+    [client, storedPasskey]
+  )
+
+  useEffect(() => {
+    if (!client) {
+      setStoredPasskey(false)
+      return
+    }
+    let cancelled = false
+    void hasStoredPasskey(client)
+      .then((has) => {
+        if (!cancelled) setStoredPasskey(has)
+      })
+      .catch(() => {
+        if (!cancelled) setStoredPasskey(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [client])
+
+  useEffect(() => {
+    const activeAddress = account?.address
+    if (!client || !activeAddress || !isInAppWallet) {
+      setLinkedPasskey(false)
+      return
+    }
+    let cancelled = false
+    void getProfiles({ client })
+      .then((profiles) => {
+        if (!cancelled) {
+          setLinkedPasskey(profiles.some((profile) => profile.type === 'passkey'))
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLinkedPasskey(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [account?.address, client, isInAppWallet])
 
   const mappedWallets = useMemo(
     () => mapThirdwebWallet(wallet, chain?.id ?? hubChain.id),
@@ -95,13 +134,31 @@ function ThirdwebWalletContextBridgeInner({
     if (!client) {
       throw new Error(setupError ?? 'Thirdweb client is not configured')
     }
+    const hasPasskey = await hasStoredPasskey(client).catch(() => storedPasskey)
+    setStoredPasskey(hasPasskey)
     await connect({
       client,
       chain: hubChain,
-      wallets: connectWallets,
+      wallets: getThirdwebConnectWallets({ includePasskey: hasPasskey }),
       appMetadata,
     })
-  }, [client, connect, hubChain, connectWallets, appMetadata, setupError])
+  }, [client, connect, hubChain, appMetadata, setupError, storedPasskey])
+
+  const createPasskey = useCallback(async () => {
+    if (!client) {
+      throw new Error(setupError ?? 'Thirdweb client is not configured')
+    }
+    if (!isInAppWallet) {
+      throw new Error('El passkey solo está disponible para la wallet integrada de Thirdweb.')
+    }
+    await linkProfile({
+      client,
+      strategy: 'passkey',
+      type: 'sign-up',
+    })
+    setStoredPasskey(true)
+    setLinkedPasskey(true)
+  }, [client, isInAppWallet, setupError])
 
   const logout = useCallback(async () => {
     if (wallet) {
@@ -132,6 +189,15 @@ function ThirdwebWalletContextBridgeInner({
 
   const authenticated = Boolean(account?.address)
   const ready = Boolean(clientId) && !isConnecting
+  const passkey = useMemo<WalletPasskeyState>(
+    () => ({
+      available: storedPasskey,
+      canCreate:
+        authenticated && isInAppWallet && !storedPasskey && !linkedPasskey,
+      create: createPasskey,
+    }),
+    [authenticated, createPasskey, isInAppWallet, linkedPasskey, storedPasskey]
+  )
 
   return (
     <>
@@ -158,6 +224,7 @@ function ThirdwebWalletContextBridgeInner({
               throw new Error('Thirdweb uses embedded login; enter the code in the connect modal')
             },
           },
+          passkey,
           setupError,
         }}
       >

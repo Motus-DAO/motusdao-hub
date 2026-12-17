@@ -5,7 +5,7 @@ extended into one Hub-wide authentication setup flow.
 
 ## What changed
 
-- Login uses Thirdweb first (email, Google or passkey) with Human Tech/WaaP kept as the alternate path for existing accounts.
+- Login uses Thirdweb first (email or Google) with Human Tech/WaaP kept as the alternate path for existing accounts. Passkey is offered as a shortcut only after the first login on that device.
 - After SIWE, the shared auth layer (`SiweSessionProvider`) looks for the
   `User` behind the signer. Existing users continue normally.
 - A wallet without a `User` gets **one blocking setup dialog** rendered globally
@@ -51,6 +51,12 @@ Changing the RP ID invalidates passkeys created with the previous
 `app.motusdao.org` / `academia.motusdao.org` IDs: testers must remove old
 credentials and register new ones. Once the product is public, treat any future
 change to this variable as a planned migration.
+
+Passkey activation is offered after the first Thirdweb in-app login via
+`linkProfile({ strategy: "passkey", type: "sign-up" })`. The login modal only
+offers passkey when `hasStoredPasskey` finds a credential on that device; Google
+or email remains the primary/recovery path. A passkey is never the only
+authentication method for an account created by this flow.
 
 ## API contract
 

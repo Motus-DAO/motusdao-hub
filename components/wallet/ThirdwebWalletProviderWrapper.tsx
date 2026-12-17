@@ -37,6 +37,11 @@ function ThirdwebSetupRequired({ children }: { children: ReactNode }) {
             throw new Error(message)
           },
         },
+        passkey: {
+          available: false,
+          canCreate: false,
+          create: async () => {},
+        },
         setupError: message,
       }}
     >

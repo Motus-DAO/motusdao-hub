@@ -1,6 +1,6 @@
 # Academia · Guest Checkout (compra antes de autenticar)
 
-> **Actualización 2026-12-17:** las compras nuevas requieren login (Thirdweb: Google, correo o passkey) + SIWE antes de Stripe. El checkout de invitado y el claim se conservan para pedidos existentes y recuperación. El login con correo verificado por Thirdweb enlaza cuentas existentes sin un OTP adicional del Hub.
+> **Actualización 2026-12-17:** las compras nuevas requieren login (Thirdweb: Google o correo) + SIWE antes de Stripe; el passkey se activa después del primer login en el dispositivo. El checkout de invitado y el claim se conservan para pedidos existentes y recuperación. El login con correo verificado por Thirdweb enlaza cuentas existentes sin un OTP adicional del Hub.
 
 **Status:** Producción (2026-12-17) — migración versionada aplicada; QA manual con cupón TEST pendiente (flujo de invitado heredado)
 **Surface:** Academia MotusDAO (`app.motusdao.org/academia`, `academia.motusdao.org/academia`)
@@ -30,7 +30,7 @@
 ## 3. Auth / SIWE / WaaP
 
 - **Mi cuenta:** `/academia/mi-cuenta` abre directamente el `MotusLoginModal` si no hay sesión.
-- **Modal:** botón principal “Continuar” con Thirdweb (correo, Google o passkey). Human Tech/WaaP queda visible como “Ya tengo cuenta con Human Tech” para las cuentas existentes. El modal completa SIWE después de conectar, excepto en `/academia/activar`, donde el claim maneja la sesión.
+- **Modal:** botón principal “Continuar” con Thirdweb (correo o Google). El passkey aparece cuando el dispositivo ya tiene uno guardado y se crea/víncula tras el primer login. Human Tech/WaaP queda visible como “Ya tengo cuenta con Human Tech” para las cuentas existentes. El modal completa SIWE después de conectar, excepto en `/academia/activar`, donde el claim maneja la sesión.
 - **SIWE:** la compra de invitado no firma nada. El claim firma una sola vez; en `/academia/activar` se omite el auto `AccountSetupDialog` para no duplicar verificación OTP. En el resto del Hub, el modal de login completa SIWE después de conectar (Thirdweb principal; Human Tech/WaaP alterno).
 - **WaaP:** inicialización con la forma oficial: `environment: 'production'`, `config.authenticationMethods`, `allowedSocials`, `styles.darkMode`, `showSecured`, `project.name/entryTitle`, `termsOfServiceUrl`/`privacyPolicyUrl`, `logo` como data URL base64 (se carga `/logo.svg` y se convierte en cliente). `wallet` solo se ofrece si hay WalletConnect project id.
 - **CSS:** `#waap-wallet-iframe-container` mantiene el shell oficial full-viewport (`width/height: 100%`), y el wrapper/iframe quedan libres del `max-width: 100%` global. No se añaden transforms, filters, backdrop-filter ni opacity < 1 a ancestros del iframe (evita CAPTCHA IOV2). El JS existente sigue liberando pointer-events solo cuando el modal no está en uso.

@@ -137,7 +137,7 @@ Detalle: [spec](./celo-attribution.md).
 | **Mis usuarios — roster slice 1** | QA visual local con cuenta PSM; después validar en producción | Datos reales + métricas implementados en `cc787a9` / `f7e2496`; gate 249/249 y build verdes |
 | **Chat-data slice 6 (data key mode)** | Implementar CD6-1…CD6-5: `account` default, `wallet` avanzado, Psychat archive + bitácora; tag baseline antes del primer commit de código | [slice 6](./chat-data-slice-6-account-wallet-data-key.md) **LOCKED SDD** |
 | **Identity multi-wallet (I2–I4)** | Vercel: `migrate deploy` `20261117082000_linked_wallets`; QA vincular 2ª wallet en `/perfil` + login con ambas | [spec](./identity-waap-thirdweb-siwe-multilink.md) SHIPPED |
-| **Identity Safari (I6)** | Thirdweb es la opción principal de login (correo verificado + passkey); WaaP/Human Tech queda disponible para cuentas existentes | [M4](./m4-academy-launch.md) |
+| **Identity Safari (I6)** | Thirdweb es la opción principal de login (correo verificado; passkey como atajo tras el primer login en el dispositivo); WaaP/Human Tech queda disponible para cuentas existentes | [M4](./m4-academy-launch.md) |
 | **Payment wallet (I7)** | Pagos = sesión (WaaP vs Thirdweb); saldos por wallet linkada + copy relogin | [spec](./identity-payment-wallet-session-default.md) **LOCKED**, código pending |
 | **Psychat PSM slice 1** | Validar en producción que el deploy incluye `4f04131`; actualizar el header del spec | El spec dice READY; el código ya está en `main` |
 | **Psychat PSM slice 2** | Bloquear el proxy RootRouter para rol PSM; verificar banner de error 502 | El botón de reporte ya existe, pero el proxy sigue disponible para PSM |

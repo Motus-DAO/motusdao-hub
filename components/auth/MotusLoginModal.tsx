@@ -42,7 +42,8 @@ export function MotusLoginModal({
   location = 'modal',
 }: MotusLoginModalProps) {
   const { theme } = useUIStore()
-  const { login: connectDirect, ready, configuredProvider, authenticated } = useWalletContext()
+  const { login: connectDirect, ready, configuredProvider, authenticated, passkey } =
+    useWalletContext()
   const { signIn, isSessionReady, sessionUserId, ensureAccount } = useSiweSession()
   const { provider: walletProvider, isReady: walletProviderReady } = useWalletProvider()
   const pathname = usePathname()
@@ -259,7 +260,7 @@ export function MotusLoginModal({
 
           {primaryProvider === 'thirdweb' ? (
             <p className="text-center text-xs text-muted-foreground">
-              Con Google, correo o passkey.
+              Con Google, correo{passkey.available ? ' o passkey' : ''}.
             </p>
           ) : null}
 

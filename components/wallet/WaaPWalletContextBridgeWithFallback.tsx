@@ -52,6 +52,7 @@ export function WaaPWalletContextBridgeWithFallback({
           sendCode: auth.sendCode,
           loginWithCode: auth.loginWithCode,
         },
+        passkey: fallback.passkey,
         setupError: null as string | null | undefined,
       }
     }
@@ -74,6 +75,7 @@ export function WaaPWalletContextBridgeWithFallback({
         sendCode: auth.sendCode,
         loginWithCode: auth.loginWithCode,
       },
+      passkey: fallback.passkey,
       setupError: null as string | null | undefined,
     }
   }, [auth, fallback, waapProvider, waapProviderReady, waapWallets])

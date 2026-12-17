@@ -138,8 +138,7 @@ function LockedLessonPanel({
       </div>
       {usesStripeCheckout && (
         <p className="mt-4 text-xs text-muted-foreground">
-          Pago seguro con Stripe · moneda: {payCurrency}. Inicia sesión con Google, correo
-          o passkey; el curso queda en tu cuenta.
+          Pago seguro con Stripe · moneda: {payCurrency}. Inicia sesión con Google o correo; el curso queda en tu cuenta.
         </p>
       )}
     </GlassCard>

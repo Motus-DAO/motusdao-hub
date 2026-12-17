@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { OnboardingGuard } from '@/components/onboarding/OnboardingGuard'
 import { AppSessionProvider } from '@/components/auth/AppSessionProvider'
+import { PasskeySetupPrompt } from '@/components/auth/PasskeySetupPrompt'
 
 interface WalletAuthShellProps {
   children: ReactNode
@@ -15,6 +16,7 @@ export function WalletAuthShell({ children }: WalletAuthShellProps) {
   return (
     <AppSessionProvider>
       <OnboardingGuard>{children}</OnboardingGuard>
+      <PasskeySetupPrompt />
     </AppSessionProvider>
   )
 }

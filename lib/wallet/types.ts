@@ -31,3 +31,11 @@ export type WalletProviderState = {
   provider: unknown | null
   isReady: boolean
 }
+
+export type WalletPasskeyState = {
+  /** This device has a stored passkey ready for sign-in. */
+  available: boolean
+  /** The active Thirdweb in-app wallet can create a passkey shortcut. */
+  canCreate: boolean
+  create: () => Promise<void>
+}
