@@ -40,13 +40,17 @@ extended into one Hub-wide authentication setup flow.
 
 ### Passkeys
 
-Leave `NEXT_PUBLIC_THIRDWEB_PASSKEY_DOMAIN` unset in production. Thirdweb then
-uses the browser hostname as the WebAuthn RP ID, which is required because the
-same Hub build is served from both `app.motusdao.org` and
-`academia.motusdao.org`. A fixed `app.motusdao.org` RP ID fails passkey creation
-on the Academia domain. Setting a parent domain such as `motusdao.org` can share
-passkeys across both subdomains, but invalidates passkeys created with a
-different RP ID, so treat that as a planned migration.
+For the current pre-launch rollout (all existing accounts are testers), set
+`NEXT_PUBLIC_THIRDWEB_PASSKEY_DOMAIN=motusdao.org` in Vercel **Production** so a
+passkey works on both `app.motusdao.org` and `academia.motusdao.org`. Leave it
+unset in local development and in previews hosted on `*.vercel.app`; Thirdweb
+then uses the browser hostname. Do not use the production RP ID on a preview
+host.
+
+Changing the RP ID invalidates passkeys created with the previous
+`app.motusdao.org` / `academia.motusdao.org` IDs: testers must remove old
+credentials and register new ones. Once the product is public, treat any future
+change to this variable as a planned migration.
 
 ## API contract
 
